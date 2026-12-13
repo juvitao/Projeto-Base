@@ -127,7 +127,7 @@ const Clients = () => {
               data-testid="cliente"
               leading={iniciais(client.name)}
               title={client.name}
-              subtitle={client.last_sale_at ? `Última compra ${formatDateBR(client.last_sale_at)}` : "Ainda não comprou"}
+              subtitle={client.last_sale_at ? `Última compra ${formatDateBR(client.last_sale_at)}` : client.total_purchased > 0 ? `Já comprou ${formatBRL(client.total_purchased)}` : "Ainda não comprou"}
               value={client.open_balance > 0 ? `Deve ${formatBRL(client.open_balance)}` : "Em dia"}
               tag={client.overdue_balance > 0 ? <StatusTag tone="perigo" icon={AlertCircle}>Atrasado</StatusTag> : undefined}
               onClick={() => setSelectedClientId(client.id)}

@@ -138,6 +138,7 @@ export function ClientDetailSheet({ client, onClose, onOpenOther }: Props) {
         client.address && { rotulo: "Endereço", valor: client.address },
         client.email && { rotulo: "E-mail", valor: client.email },
         { rotulo: "Já comprou", valor: formatBRL(client.total_purchased) },
+        Number(client.historico_comprado) > 0 && { rotulo: "Antes do Vora (planilha)", valor: `comprou ${formatBRL(Number(client.historico_comprado))}, pagou ${formatBRL(Number(client.historico_pago))}` },
         client.created_at && { rotulo: "Cliente desde", valor: formatDateBR(client.created_at) },
     ].filter((d): d is { rotulo: string; valor: string } => !!d);
 

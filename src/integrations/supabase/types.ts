@@ -746,6 +746,8 @@ export type Database = {
       vora_clients: {
         Row: {
           address: string | null
+          historico_comprado: number
+          historico_pago: number
           archived_at: string | null
           birth_date: string | null
           created_at: string | null
@@ -763,6 +765,8 @@ export type Database = {
         ComputedFields: never
         Insert: {
           address?: string | null
+          historico_comprado?: number
+          historico_pago?: number
           archived_at?: string | null
           birth_date?: string | null
           created_at?: string | null
@@ -779,6 +783,8 @@ export type Database = {
         }
         Update: {
           address?: string | null
+          historico_comprado?: number
+          historico_pago?: number
           archived_at?: string | null
           birth_date?: string | null
           created_at?: string | null

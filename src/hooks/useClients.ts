@@ -78,7 +78,8 @@ export function useClients() {
                 const s = saldoPorCliente.get(c.id);
                 return {
                     ...c,
-                    total_purchased: Number(s?.total_purchased ?? 0),
+                    // Soma o que veio das planilhas antigas (historico_comprado) ao que foi vendido no sistema.
+                    total_purchased: Number(s?.total_purchased ?? 0) + Number(c.historico_comprado ?? 0),
                     sales_count: Number(s?.sales_count ?? 0),
                     last_sale_at: s?.last_sale_at ?? null,
                     open_balance: Number(s?.open_balance ?? 0),
