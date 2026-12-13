@@ -7,10 +7,10 @@ import { SaleFormSheet } from "@/components/sales/SaleFormSheet";
 import { useReceivables } from "@/hooks/useReceivables";
 import { situacaoDaConta, usePersonalBills } from "@/hooks/usePersonalBills";
 
-/** Telas em duas colunas (Início e Loja) e a revisão da entrada em lote; as demais usam a coluna de leitura de 640 px. */
-const TELAS_LARGAS = ["/", "/financial", "/stock/entrada-foto"];
+/** Telas em grade de duas colunas (até 1120 px). As demais usam uma coluna só, de 720 px. */
+const TELAS_EM_GRADE = ["/", "/financial", "/stock/entrada-foto"];
 
-/** Casca do app: menu lateral no computador, barra inferior no celular e uma margem lateral só. */
+/** Casca do app: menu lateral no computador, barra inferior no celular e a área de conteúdo com uma margem lateral só. */
 export function DashboardLayout({ children }: { children: React.ReactNode }) {
     const { pathname } = useLocation();
     const [saleOpen, setSaleOpen] = useState(false);
@@ -25,8 +25,8 @@ export function DashboardLayout({ children }: { children: React.ReactNode }) {
         <div className="min-h-dvh bg-background">
             <AppSidebar onNewSale={abrirVenda} atrasadas={atrasadas} />
 
-            <main className="px-4 pb-28 pt-2 lg:ml-60 lg:px-8 lg:pb-10 lg:pt-4">
-                <div className={cn("mx-auto", TELAS_LARGAS.includes(pathname) ? "max-w-[1040px]" : "max-w-[640px]")}>
+            <main className="px-4 pb-24 pt-4 lg:ml-60 lg:px-8 lg:pb-8 lg:pt-6">
+                <div className={cn("mx-auto", TELAS_EM_GRADE.includes(pathname) ? "max-w-[1120px]" : "max-w-[720px]")}>
                     {children}
                 </div>
             </main>

@@ -98,3 +98,9 @@ export function nomeDoMes(mes: string): string {
     const nome = MESES[Number(numero) - 1] ?? mes;
     return ano === getTodayStringInBrazil().slice(0, 4) ? nome : `${nome} de ${ano}`;
 }
+
+/** Hoje por extenso no horário de Brasília: "Domingo, 13 de dezembro". */
+export function hojePorExtenso(): string {
+    const texto = new Intl.DateTimeFormat("pt-BR", { timeZone: FUSO_BRASIL, weekday: "long", day: "numeric", month: "long" }).format(new Date());
+    return texto.charAt(0).toUpperCase() + texto.slice(1);
+}

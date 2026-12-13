@@ -13,7 +13,7 @@ interface Props {
     tag?: ReactNode;
     /** Círculo da esquerda: iniciais da cliente ou um ícone. */
     leading?: ReactNode;
-    /** Destino por rota. Sem `to`, a linha é um botão e usa `onClick`. */
+    /** Destino por rota. Sem `to`, a linha é um botão e usa `onClick`. Sem os dois, é uma linha parada, sem seta. */
     to?: string;
     onClick?: () => void;
     "data-testid"?: string;
@@ -28,11 +28,12 @@ export function iniciais(nome: string): string {
     return (primeira + ultima).toUpperCase();
 }
 
-/** Linha de lista clicável inteira, com um destino só. Mora dentro de um SectionCard. */
+/** Linha de lista: clicável inteira, com um destino só, ou parada (só título e valor). Mora dentro de um SectionCard. */
 export function ListRow({ title, subtitle, value, tag, leading, to, onClick, "data-testid": testId }: Props) {
+    const clicavel = !!to || !!onClick;
     const classe = cn(
-        "flex w-full items-center gap-3 px-4 py-2 text-left transition-colors hover:bg-muted active:bg-border",
-        "focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-inset focus-visible:ring-ring",
+        "flex w-full items-center gap-3 px-4 py-2 text-left",
+        clicavel && "transition-colors hover:bg-muted active:bg-border focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-inset focus-visible:ring-ring",
         subtitle || tag ? "min-h-16" : "min-h-14",
     );
     const conteudo = (
@@ -52,12 +53,15 @@ export function ListRow({ title, subtitle, value, tag, leading, to, onClick, "da
                     {tag}
                 </span>
             )}
-            <ChevronRight className="size-5 shrink-0 text-muted-foreground" aria-hidden />
+            {clicavel && <ChevronRight className="size-5 shrink-0 text-muted-foreground" aria-hidden />}
         </>
     );
 
     if (to) {
         return <Link to={to} className={classe} data-testid={testId}>{conteudo}</Link>;
     }
-    return <button type="button" onClick={onClick} className={classe} data-testid={testId}>{conteudo}</button>;
+    if (onClick) {
+        return <button type="button" onClick={onClick} className={classe} data-testid={testId}>{conteudo}</button>;
+    }
+    return <div className={classe} data-testid={testId}>{conteudo}</div>;
 }

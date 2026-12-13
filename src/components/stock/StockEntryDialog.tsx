@@ -1,6 +1,6 @@
 import { useState } from "react";
 import { useNavigate } from "react-router-dom";
-import { Dialog, DialogContent, DialogDescription, DialogFooter, DialogHeader, DialogTitle } from "@/components/ui/dialog";
+import { FormSheet } from "@/components/shared/FormSheet";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
@@ -113,18 +113,19 @@ export function StockEntryDialog({ item, onClose }: Props) {
     const salvando = registerStockEntry.isPending;
 
     return (
-        <Dialog open onOpenChange={(aberto) => !aberto && onClose()}>
-            <DialogContent className="sm:max-w-md max-h-[90dvh] overflow-y-auto">
-                <DialogHeader>
-                    <DialogTitle>{item ? "Dar entrada" : "Entrada de produto"}</DialogTitle>
-                    <DialogDescription>
-                        {item
-                            ? `${item.product_name}. Hoje você tem ${item.quantity} em estoque.`
-                            : "Registre o que você comprou para vender."}
-                    </DialogDescription>
-                </DialogHeader>
-
-                <div className="space-y-4">
+        <FormSheet
+            open
+            onClose={onClose}
+            busy={salvando}
+            title={item ? "Dar entrada" : "Entrada de produto"}
+            description={item ? `${item.product_name}. Hoje você tem ${item.quantity} em estoque.` : "Registre o que você comprou para vender."}
+            footer={
+                <Button onClick={salvar} disabled={salvando}>
+                    {salvando && <Loader2 className="animate-spin" />}
+                    {salvando ? "Salvando..." : "Adicionar ao estoque"}
+                </Button>
+            }
+        >
                     {!item && (
                         <>
                             <Button
@@ -267,16 +268,6 @@ export function StockEntryDialog({ item, onClose }: Props) {
                     </div>
 
                     {formError && <p role="alert" className="text-sm text-destructive-text">{formError}</p>}
-                </div>
-
-                <DialogFooter>
-                    <Button variant="outline" onClick={onClose} disabled={salvando} className="active:scale-95 transition-transform">Cancelar</Button>
-                    <Button onClick={salvar} disabled={salvando} className="active:scale-95 transition-transform">
-                        {salvando && <Loader2 className="mr-2 h-4 w-4 animate-spin" />}
-                        Adicionar ao estoque
-                    </Button>
-                </DialogFooter>
-            </DialogContent>
-        </Dialog>
+        </FormSheet>
     );
 }

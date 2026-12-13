@@ -1,8 +1,12 @@
 import { useState } from "react";
-import { ChevronLeft, ChevronRight, Loader2 } from "lucide-react";
+import { ChevronLeft, ChevronRight, Coins } from "lucide-react";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
+import { SectionCard } from "@/components/shared/SectionCard";
+import { ListRow } from "@/components/shared/ListRow";
+import { EmptyState } from "@/components/shared/EmptyState";
 import { LoadError } from "@/components/shared/LoadError";
+import { ListSkeleton } from "@/components/shared/ListSkeleton";
 import { FORMAS_DO_CAIXA, useDailyCash, type FormaDoCaixa } from "@/hooks/useDailyCash";
 import { addDays, formatDateBR, getTodayStringInBrazil } from "@/lib/dateUtils";
 import { formatBRL, getCategoryLabel, getPaymentLabel } from "@/lib/financial-utils";
@@ -15,103 +19,83 @@ const NOME_DA_FORMA: Record<FormaDoCaixa, string> = {
     outras: "Sem forma informada",
 };
 
-/** Caixa de um dia: quanto entrou por forma de pagamento, quanto saiu, quanto ficou e a lista do que mexeu. */
+/**
+ * Caixa de um dia, em dois cards vizinhos da grade: quanto entrou, saiu e ficou (com a forma
+ * de pagamento) e a lista do que mexeu. Os dois acompanham o mesmo dia escolhido.
+ */
 export function DailyCashPanel() {
     const hoje = getTodayStringInBrazil();
     const [dia, setDia] = useState(hoje);
     const { caixa, isLoading, error, refetch } = useDailyCash(dia);
     const ehHoje = dia === hoje;
+    const falha = error ? <LoadError what="o caixa do dia" message={error} onRetry={refetch} className="rounded-none border-0" /> : null;
 
     return (
-        <div className="space-y-4">
-            <div className="flex flex-wrap items-center justify-between gap-3">
-                <h2 className="text-section">{ehHoje ? "Caixa de hoje" : `Caixa de ${formatDateBR(dia)}`}</h2>
-                <div className="flex items-center gap-1.5">
-                    <Button variant="outline" size="icon" aria-label="Dia anterior" onClick={() => setDia(addDays(dia, -1))} className="active:scale-95 transition-transform">
-                        <ChevronLeft className="h-4 w-4" />
+        <>
+            <SectionCard title={ehHoje ? "Caixa de hoje" : `Caixa de ${formatDateBR(dia)}`} data-testid="caixa-do-dia">
+                <div className="flex items-center gap-2 px-4 py-3">
+                    <Button variant="outline" size="icon" className="shrink-0" aria-label="Dia anterior" onClick={() => setDia(addDays(dia, -1))}>
+                        <ChevronLeft />
                     </Button>
                     <Input
                         type="date"
                         aria-label="Dia do caixa"
-                        className="w-40"
+                        className="min-w-0 flex-1"
                         max={hoje}
                         value={dia}
                         onChange={(e) => e.target.value && e.target.value <= hoje && setDia(e.target.value)}
                     />
-                    <Button variant="outline" size="icon" aria-label="Dia seguinte" disabled={ehHoje} onClick={() => setDia(addDays(dia, 1))} className="active:scale-95 transition-transform">
-                        <ChevronRight className="h-4 w-4" />
+                    <Button variant="outline" size="icon" className="shrink-0" aria-label="Dia seguinte" disabled={ehHoje} onClick={() => setDia(addDays(dia, 1))}>
+                        <ChevronRight />
                     </Button>
-                    {!ehHoje && (
-                        <Button variant="ghost" size="sm" onClick={() => setDia(hoje)} className="active:scale-95 transition-transform">Hoje</Button>
-                    )}
+                    {!ehHoje && <Button variant="link" size="sm" className="shrink-0 px-2" onClick={() => setDia(hoje)}>Hoje</Button>}
                 </div>
-            </div>
 
-            {error ? (
-                <LoadError what="o caixa do dia" message={error} onRetry={refetch} />
-            ) : isLoading || !caixa ? (
-                <div className="flex items-center justify-center h-32">
-                    <Loader2 className="h-6 w-6 animate-spin text-muted-foreground" />
-                </div>
-            ) : (
-                <>
-                    <dl className="grid grid-cols-3 gap-3">
-                        {([
-                            ["Entrou", caixa.entradas, "caixa-entrou"],
-                            ["Saiu", caixa.saidas, "caixa-saiu"],
-                            ["Ficou", caixa.saldo, "caixa-ficou"],
-                        ] as const).map(([rotulo, valor, testId]) => (
-                            <div key={rotulo} className="rounded-2xl border p-3 sm:p-4 border-border bg-card">
-                                <dt className="text-sm text-muted-foreground">{rotulo}</dt>
-                                <dd className="text-base font-semibold tabular-nums sm:text-lg" data-testid={testId}>{formatBRL(valor)}</dd>
-                            </div>
-                        ))}
-                    </dl>
+                {falha ?? (isLoading || !caixa ? (
+                    <ListSkeleton />
+                ) : (
+                    <>
+                        <ListRow title="Entrou" value={<span data-testid="caixa-entrou">{formatBRL(caixa.entradas)}</span>} />
+                        <ListRow title="Saiu" value={<span data-testid="caixa-saiu">{formatBRL(caixa.saidas)}</span>} />
+                        <ListRow title="Ficou" value={<span data-testid="caixa-ficou">{formatBRL(caixa.saldo)}</span>} />
+                        <div className="px-4 py-3">
+                            <h3 className="text-sm font-medium text-muted-foreground">Como entrou</h3>
+                            <dl className="mt-1 grid grid-cols-2 gap-x-6 text-sm">
+                                {FORMAS_DO_CAIXA.filter((f) => f !== "outras" || caixa.porForma.outras > 0).map((f) => (
+                                    <div key={f} className="flex min-h-8 items-center justify-between gap-3" data-testid={`caixa-${f}`}>
+                                        <dt>{NOME_DA_FORMA[f]}</dt>
+                                        <dd className="font-medium tabular-nums">{formatBRL(caixa.porForma[f])}</dd>
+                                    </div>
+                                ))}
+                            </dl>
+                            {caixa.lancamentos.some((l) => l.type === "income" && Number(l.card_fee_percent ?? 0) > 0) && (
+                                <p className="mt-1 text-caption text-muted-foreground">Os valores no cartão já estão sem a taxa da maquininha.</p>
+                            )}
+                        </div>
+                    </>
+                ))}
+            </SectionCard>
 
-                    <section className="space-y-2" aria-labelledby="caixa-por-forma">
-                        <h3 id="caixa-por-forma" className="text-sm font-semibold">Como entrou</h3>
-                        <dl className="rounded-2xl border divide-y text-sm border-border bg-card overflow-hidden">
-                            {FORMAS_DO_CAIXA.filter((f) => f !== "outras" || caixa.porForma.outras > 0).map((f) => (
-                                <div key={f} className="flex items-center justify-between gap-3 p-3" data-testid={`caixa-${f}`}>
-                                    <dt className="text-muted-foreground">{NOME_DA_FORMA[f]}</dt>
-                                    <dd className="font-medium tabular-nums">{formatBRL(caixa.porForma[f])}</dd>
-                                </div>
-                            ))}
-                        </dl>
-                        {caixa.lancamentos.some((l) => l.type === "income" && Number(l.card_fee_percent ?? 0) > 0) && (
-                            <p className="text-caption text-muted-foreground">Os valores no cartão já estão sem a taxa da maquininha.</p>
-                        )}
-                    </section>
-
-                    <section className="space-y-2" aria-labelledby="caixa-movimento">
-                        <h3 id="caixa-movimento" className="text-sm font-semibold">O que entrou e saiu</h3>
-                        {caixa.lancamentos.length === 0 ? (
-                            <p className="rounded-2xl border p-6 text-center text-sm text-muted-foreground border-border bg-card">
-                                {ehHoje ? "Nada entrou nem saiu hoje." : "Nada entrou nem saiu nesse dia."}
-                            </p>
-                        ) : (
-                            <ul className="rounded-2xl border divide-y border-border bg-card overflow-hidden">
-                                {caixa.lancamentos.map((l) => {
-                                    const entrada = l.type === "income";
-                                    return (
-                                        <li key={l.id} className="flex items-start justify-between gap-3 p-3" data-testid="caixa-lancamento">
-                                            <div className="min-w-0">
-                                                <p className="text-sm font-medium">{getCategoryLabel(l.category)}</p>
-                                                <p className="text-caption text-muted-foreground break-words">
-                                                    {[l.description, l.payment_method ? getPaymentLabel(l.payment_method) : null].filter(Boolean).join(", ")}
-                                                </p>
-                                            </div>
-                                            <span className="shrink-0 text-sm font-semibold tabular-nums">
-                                                {entrada ? "+" : "-"} {formatBRL(Number(entrada ? l.net_amount ?? l.amount : l.amount))}
-                                            </span>
-                                        </li>
-                                    );
-                                })}
-                            </ul>
-                        )}
-                    </section>
-                </>
-            )}
-        </div>
+            <SectionCard title={ehHoje ? "O que entrou e saiu hoje" : `O que entrou e saiu em ${formatDateBR(dia)}`} data-testid="movimento-do-dia">
+                {falha ?? (isLoading || !caixa ? (
+                    <ListSkeleton />
+                ) : caixa.lancamentos.length === 0 ? (
+                    <EmptyState icon={Coins} title={ehHoje ? "Nada entrou nem saiu hoje" : "Nada entrou nem saiu nesse dia"} />
+                ) : (
+                    caixa.lancamentos.map((l) => {
+                        const entrada = l.type === "income";
+                        return (
+                            <ListRow
+                                key={l.id}
+                                data-testid="caixa-lancamento"
+                                title={getCategoryLabel(l.category)}
+                                subtitle={[l.description, l.payment_method ? getPaymentLabel(l.payment_method) : null].filter(Boolean).join(", ") || undefined}
+                                value={`${entrada ? "+" : "-"} ${formatBRL(Number(entrada ? l.net_amount ?? l.amount : l.amount))}`}
+                            />
+                        );
+                    })
+                ))}
+            </SectionCard>
+        </>
     );
 }

@@ -2,7 +2,7 @@ import { useState } from "react";
 import { Link, useLocation } from "react-router-dom";
 import { ChevronRight, HandCoins, Home, LogOut, Menu, Plus, Users, type LucideIcon } from "lucide-react";
 import { cn } from "@/lib/utils";
-import { Sheet, SheetContent, SheetDescription, SheetHeader, SheetTitle } from "@/components/ui/sheet";
+import { FormSheet } from "@/components/shared/FormSheet";
 import { ThemeSwitch } from "@/components/shared/ThemeSwitch";
 import { useAuth } from "@/contexts/AuthContext";
 import { ITEM_CONFIGURACOES, ITENS_DA_LOJA, ITENS_PESSOAIS, rotaAtiva, type ItemDeMenu } from "@/components/navItems";
@@ -68,7 +68,7 @@ export function BottomNav({ onNewSale, atrasadas, contaPessoalVencida }: Props) 
                 {atalho("/", "Início", Home)}
                 {atalho("/clients", "Clientes", Users)}
                 <button type="button" onClick={onNewSale} className={cn(CLASSE_DO_ITEM, "justify-end pb-2 text-foreground")} data-testid="barra-vender">
-                    <span className="absolute -top-5 grid size-14 place-items-center rounded-full bg-primary text-primary-foreground shadow-float transition-transform duration-150 ease-out active:scale-[0.97] motion-reduce:transform-none">
+                    <span className="absolute -top-3 grid size-12 place-items-center rounded-full bg-primary text-primary-foreground shadow-float transition-transform duration-150 ease-out active:scale-[0.97] motion-reduce:transform-none">
                         <Plus className="size-6" aria-hidden />
                     </span>
                     Vender
@@ -88,12 +88,8 @@ export function BottomNav({ onNewSale, atrasadas, contaPessoalVencida }: Props) 
                 </button>
             </nav>
 
-            <Sheet open={maisAberto} onOpenChange={setMaisAberto}>
-                <SheetContent side="bottom" className="max-h-[92dvh] overflow-y-auto rounded-t-3xl p-0 pb-[max(16px,env(safe-area-inset-bottom))] lg:hidden">
-                    <SheetHeader className="px-4 pb-2 pt-5 text-left">
-                        <SheetTitle className="text-section">Mais</SheetTitle>
-                        <SheetDescription className="sr-only">Outras telas do Vora</SheetDescription>
-                    </SheetHeader>
+            <FormSheet open={maisAberto} onClose={() => setMaisAberto(false)} title="Mais">
+                <div className="-mx-4 -my-4">
                     <div className="divide-y divide-border">
                         {ITENS_DA_LOJA.filter((i) => !NA_BARRA.includes(i.url)).map(linhaDoMais)}
                     </div>
@@ -110,8 +106,8 @@ export function BottomNav({ onNewSale, atrasadas, contaPessoalVencida }: Props) 
                             <LogOut className="size-5 text-muted-foreground" aria-hidden /> Sair
                         </button>
                     </div>
-                </SheetContent>
-            </Sheet>
+                </div>
+            </FormSheet>
         </>
     );
 }

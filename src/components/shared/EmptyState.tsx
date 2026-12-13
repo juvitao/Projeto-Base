@@ -6,20 +6,22 @@ interface Props {
     title: string;
     /** Uma frase curta que ensina o próximo passo. */
     text?: string;
-    /** Botão do próximo passo, quando houver. */
+    /** Botão do próximo passo, quando ele não for o botão principal da tela (esse já está no cabeçalho). */
     action?: ReactNode;
 }
 
-/** Estado vazio: diz o que falta e oferece o próximo passo. Vai dentro de um card. */
+/** Estado vazio compacto: uma linha com ícone, frase e o próximo passo. Vai dentro de um card. */
 export function EmptyState({ icon: Icone, title, text, action }: Props) {
     return (
-        <div className="flex flex-col items-center gap-2 px-6 py-8 text-center">
-            <span className="grid size-14 place-items-center rounded-full bg-muted text-muted-foreground">
-                <Icone className="size-6" aria-hidden />
+        <div className="flex min-h-16 flex-wrap items-center gap-x-3 gap-y-2 px-4 py-3">
+            <span className="grid size-10 shrink-0 place-items-center rounded-full bg-muted text-muted-foreground">
+                <Icone className="size-5" aria-hidden />
             </span>
-            <p className="text-section">{title}</p>
-            {text && <p className="text-sm text-muted-foreground">{text}</p>}
-            {action && <div className="pt-2">{action}</div>}
+            <div className="min-w-0 flex-1 basis-40">
+                <p className="text-base font-medium">{title}</p>
+                {text && <p className="text-sm text-muted-foreground">{text}</p>}
+            </div>
+            {action && <div className="shrink-0">{action}</div>}
         </div>
     );
 }

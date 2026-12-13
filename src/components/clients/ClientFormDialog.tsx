@@ -1,13 +1,6 @@
 import { useEffect, useState } from "react";
 import { ChevronDown, Loader2 } from "lucide-react";
-import {
-    Dialog,
-    DialogContent,
-    DialogDescription,
-    DialogFooter,
-    DialogHeader,
-    DialogTitle,
-} from "@/components/ui/dialog";
+import { FormSheet } from "@/components/shared/FormSheet";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
@@ -108,7 +101,6 @@ export function ClientFormDialog({ open, onClose, client, initialName, onSaved, 
             <Label htmlFor={`cliente-${chave}`} className="text-sm font-medium">{rotulo}</Label>
             <Input
                 id={`cliente-${chave}`}
-                className="h-11"
                 value={dados[chave]}
                 onChange={(e) => mudar(chave, e.target.value)}
                 aria-invalid={!!erros[chave]}
@@ -119,16 +111,19 @@ export function ClientFormDialog({ open, onClose, client, initialName, onSaved, 
     );
 
     return (
-        <Dialog open={open} onOpenChange={(aberto) => !aberto && !isSaving && onClose()}>
-            <DialogContent className="sm:max-w-md max-h-[92vh] overflow-y-auto">
-                <DialogHeader>
-                    <DialogTitle>{client ? "Editar dados" : "Novo cliente"}</DialogTitle>
-                    <DialogDescription className="sr-only">
-                        {client ? "Altere os dados da cliente e salve." : "Preencha o nome e, se tiver, o telefone."}
-                    </DialogDescription>
-                </DialogHeader>
-
-                <form onSubmit={salvar} className="space-y-4" noValidate>
+        <FormSheet
+            open={open}
+            onClose={onClose}
+            onSubmit={salvar}
+            busy={isSaving}
+            title={client ? "Editar dados" : "Novo cliente"}
+            footer={
+                <Button type="submit" disabled={isSaving}>
+                    {isSaving && <Loader2 className="animate-spin" />}
+                    {isSaving ? "Salvando..." : "Salvar cliente"}
+                </Button>
+            }
+        >
                     {campo("name", "Nome", { placeholder: "Nome da cliente", autoComplete: "off", autoFocus: true })}
                     {campo("phone", "Telefone (WhatsApp)", { type: "tel", inputMode: "tel", placeholder: "(31) 98888-7777", autoComplete: "off" })}
 
@@ -180,17 +175,6 @@ export function ClientFormDialog({ open, onClose, client, initialName, onSaved, 
                         </div>
                     )}
 
-                    <DialogFooter className="gap-2 sm:gap-0">
-                        <Button type="button" variant="outline" onClick={onClose} disabled={isSaving} className="active:scale-95 transition-transform">
-                            Cancelar
-                        </Button>
-                        <Button type="submit" disabled={isSaving} className="active:scale-95 transition-transform">
-                            {isSaving && <Loader2 className="mr-2 h-4 w-4 animate-spin" />}
-                            {isSaving ? "Salvando..." : "Salvar cliente"}
-                        </Button>
-                    </DialogFooter>
-                </form>
-            </DialogContent>
-        </Dialog>
+        </FormSheet>
     );
 }

@@ -10,16 +10,16 @@ export interface Atalho {
 }
 
 const CLASSE_DO_ITEM =
-    "group flex flex-col items-center gap-2 rounded-2xl py-2 transition-transform duration-150 ease-out active:scale-[0.97] motion-reduce:transform-none focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring";
+    "group flex min-w-0 flex-col items-center gap-2 rounded-2xl py-2 transition-transform duration-150 ease-out active:scale-[0.97] motion-reduce:transform-none focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring";
 
-/** Fileira de 2 a 4 atalhos redondos, sempre com nome. */
+/** Fileira de 2 a 4 atalhos redondos, sempre com nome. Mora dentro de um card (o do HeroNumber, em geral). */
 export function QuickActions({ items }: { items: Atalho[] }) {
     return (
-        <nav aria-label="Atalhos" className="grid max-w-[400px] grid-cols-4 gap-2">
+        <nav aria-label="Atalhos" className="grid grid-cols-4 content-center items-start gap-2 px-2 py-3">
             {items.map(({ label, icon: Icone, to, onClick }) => {
                 const conteudo = (
                     <>
-                        <span className="grid size-14 place-items-center rounded-full bg-primary-soft text-primary-soft-foreground transition-colors group-hover:bg-primary group-hover:text-primary-foreground">
+                        <span className="grid size-14 place-items-center rounded-full bg-primary-soft text-primary-soft-foreground transition-colors group-hover:bg-primary group-hover:text-primary-foreground group-active:bg-primary group-active:text-primary-foreground">
                             <Icone className="size-6" aria-hidden />
                         </span>
                         <span className="text-center text-caption font-medium text-foreground">{label}</span>

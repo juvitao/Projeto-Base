@@ -1,18 +1,15 @@
 import { useState } from "react";
+import { Lock, Wallet } from "lucide-react";
 import { Button } from "@/components/ui/button";
-import { Loader2, Lock, Pencil, Trash2, Wallet } from "lucide-react";
 import { EmptyState } from "@/components/shared/EmptyState";
-import { ConfirmDeleteDialog } from "@/components/shared/ConfirmDeleteDialog";
+import { FormSheet } from "@/components/shared/FormSheet";
+import { ListRow } from "@/components/shared/ListRow";
 import { LoadError } from "@/components/shared/LoadError";
+import { ListSkeleton } from "@/components/shared/ListSkeleton";
+import { StatusTag } from "@/components/shared/StatusTag";
 import { formatDateBR } from "@/lib/dateUtils";
-import {
-    formatBRL,
-    getCategoryLabel,
-    getPaymentLabel,
-} from "@/lib/financial-utils";
-import type { Database } from "@/integrations/supabase/types";
-
-type FinancialEntry = Database["public"]["Tables"]["vora_financial_entries"]["Row"];
+import { formatBRL, getCategoryLabel, getPaymentLabel } from "@/lib/financial-utils";
+import type { FinancialEntry } from "@/hooks/useFinancialEntries";
 
 interface Props {
     entries: FinancialEntry[];
@@ -20,8 +17,10 @@ interface Props {
     error: string | null;
     onRetry: () => void;
     type: "income" | "expense";
+    /** Abre o formulário do lançamento anotado à mão (é lá que ele é alterado ou apagado). */
     onEdit: (entry: FinancialEntry) => void;
-    onDelete: (id: string) => void;
+    /** Anotar dinheiro que entrou sem ser de venda. */
+    onAddIncome: () => void;
 }
 
 const PAGE_SIZE = 10;
@@ -35,102 +34,80 @@ const ORIGENS: Record<string, string> = {
     estorno: "Devolução de uma venda cancelada.",
 };
 
-/** Lançamentos do caixa em lista. Só o que ela anotou à mão pode ser alterado ou apagado. */
-export function EntriesList({ entries, isLoading, error, onRetry, type, onEdit, onDelete }: Props) {
-    const [page, setPage] = useState(0);
-    const [toDelete, setToDelete] = useState<FinancialEntry | null>(null);
-    const totalPages = Math.ceil(entries.length / PAGE_SIZE);
-    const paginated = entries.slice(page * PAGE_SIZE, (page + 1) * PAGE_SIZE);
+/**
+ * Linhas dos lançamentos da loja, para dentro de um SectionCard. A linha anotada à mão abre o
+ * formulário; a que o sistema gravou sozinho abre uma folha que explica de onde ela veio.
+ */
+export function EntriesList({ entries, isLoading, error, onRetry, type, onEdit, onAddIncome }: Props) {
+    const [mostrando, setMostrando] = useState(PAGE_SIZE);
+    const [automatico, setAutomatico] = useState<FinancialEntry | null>(null);
+    const valorDe = (e: FinancialEntry) => formatBRL(Number(type === "income" ? e.net_amount ?? e.amount : e.amount));
 
-    if (isLoading) {
-        return (
-            <div className="flex items-center justify-center h-32">
-                <Loader2 className="h-6 w-6 animate-spin text-muted-foreground" />
-            </div>
-        );
-    }
+    if (isLoading) return <ListSkeleton />;
+    if (error) return <LoadError what="os lançamentos" message={error} onRetry={onRetry} className="rounded-none border-0" />;
 
-    if (error) {
-        return <LoadError what="os lançamentos" message={error} onRetry={onRetry} />;
-    }
+    const anotarEntrada = type === "income" && (
+        <div className="px-2">
+            <Button variant="link" size="sm" className="px-2" onClick={onAddIncome}>Anotar entrada que não veio de venda</Button>
+        </div>
+    );
 
     if (entries.length === 0) {
         return (
-            <div className="rounded-2xl border border-border bg-card">
+            <>
                 <EmptyState
                     icon={Wallet}
                     title={type === "income" ? "Nenhuma entrada ainda" : "Nenhum gasto anotado"}
                     text={type === "income" ? "Vendas e parcelas recebidas aparecem aqui sozinhas." : "Anote o que a loja gastou para o lucro ficar certo."}
                 />
-            </div>
+                {anotarEntrada}
+            </>
         );
     }
 
     return (
-        <div className="space-y-3">
-            <ul className="divide-y divide-border overflow-hidden rounded-2xl border border-border bg-card">
-                {paginated.map((entry) => {
-                    const manual = entry.source === "manual";
-                    const detalhe = [
-                        formatDateBR(entry.entry_date),
-                        entry.description,
-                        type === "income" && entry.payment_method ? getPaymentLabel(entry.payment_method) : null,
-                    ].filter(Boolean).join(", ");
-                    return (
-                        <li key={entry.id} className="flex min-h-16 items-center gap-2 py-2 pl-4 pr-2" data-testid="lancamento">
-                            <div className="min-w-0 flex-1">
-                                <p className="line-clamp-2 break-words text-base font-medium">{getCategoryLabel(entry.category)}</p>
-                                <p className="line-clamp-2 break-words text-sm text-muted-foreground">{detalhe}</p>
-                            </div>
-                            <p className="shrink-0 text-base font-semibold tabular-nums">
-                                {formatBRL(type === "income" ? entry.net_amount ?? entry.amount : entry.amount)}
-                            </p>
-                            {manual ? (
-                                <div className="flex shrink-0">
-                                    <Button variant="ghost" size="icon" aria-label={`Editar ${getCategoryLabel(entry.category)}`} onClick={() => onEdit(entry)}>
-                                        <Pencil />
-                                    </Button>
-                                    <Button variant="ghost" size="icon" className="text-destructive-text" aria-label={`Apagar ${getCategoryLabel(entry.category)}`} onClick={() => setToDelete(entry)}>
-                                        <Trash2 />
-                                    </Button>
-                                </div>
-                            ) : (
-                                <span className="flex shrink-0 items-center gap-1 pr-2 text-caption text-muted-foreground" title={ORIGENS[entry.source] ?? "Lançado pelo sistema."}>
-                                    <Lock className="size-3.5" aria-hidden /> Automático
-                                </span>
-                            )}
-                        </li>
-                    );
-                })}
-            </ul>
-
-            {totalPages > 1 && (
-                <div className="flex items-center justify-between text-caption text-muted-foreground">
-                    <span>{entries.length === 1 ? "1 lançamento" : `${entries.length} lançamentos`}</span>
-                    <div className="flex gap-2">
-                        <Button variant="outline" size="sm" disabled={page === 0} onClick={() => setPage(p => p - 1)}>
-                            Anterior
-                        </Button>
-                        <span className="flex items-center px-2">
-                            {page + 1} / {totalPages}
-                        </span>
-                        <Button variant="outline" size="sm" disabled={page >= totalPages - 1} onClick={() => setPage(p => p + 1)}>
-                            Próxima
-                        </Button>
-                    </div>
+        <>
+            {entries.slice(0, mostrando).map((entry) => {
+                const manual = entry.source === "manual";
+                return (
+                    <ListRow
+                        key={entry.id}
+                        data-testid="lancamento"
+                        title={getCategoryLabel(entry.category)}
+                        subtitle={[
+                            formatDateBR(entry.entry_date),
+                            entry.description,
+                            type === "income" && entry.payment_method ? getPaymentLabel(entry.payment_method) : null,
+                        ].filter(Boolean).join(", ")}
+                        value={valorDe(entry)}
+                        tag={manual ? undefined : <StatusTag tone="neutro" icon={Lock}>Automático</StatusTag>}
+                        onClick={() => (manual ? onEdit(entry) : setAutomatico(entry))}
+                    />
+                );
+            })}
+            {entries.length > mostrando && (
+                <div className="px-2">
+                    <Button variant="link" size="sm" className="px-2" onClick={() => setMostrando((n) => n + PAGE_SIZE)}>Mostrar mais</Button>
                 </div>
             )}
+            {anotarEntrada}
 
-            <ConfirmDeleteDialog
-                open={!!toDelete}
-                title={type === "income" ? "Apagar esta entrada?" : "Apagar este gasto?"}
-                description={toDelete ? `${getCategoryLabel(toDelete.category)} de ${formatBRL(toDelete.amount)}, em ${formatDateBR(toDelete.entry_date)}. Ela sai do caixa e não dá para desfazer.` : ""}
-                onCancel={() => setToDelete(null)}
-                onConfirm={() => {
-                    if (toDelete) onDelete(toDelete.id);
-                    setToDelete(null);
-                }}
-            />
-        </div>
+            <FormSheet
+                open={!!automatico}
+                onClose={() => setAutomatico(null)}
+                title={automatico ? getCategoryLabel(automatico.category) : ""}
+                description={automatico ? formatDateBR(automatico.entry_date) : undefined}
+            >
+                {automatico && (
+                    <>
+                        <p className="text-hero tabular-nums">{valorDe(automatico)}</p>
+                        {automatico.description && <p className="text-base">{automatico.description}</p>}
+                        <p className="text-sm text-muted-foreground">
+                            O sistema anotou sozinho. {ORIGENS[automatico.source] ?? "Não dá para alterar por aqui."}
+                        </p>
+                    </>
+                )}
+            </FormSheet>
+        </>
     );
 }

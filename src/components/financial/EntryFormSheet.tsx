@@ -1,11 +1,6 @@
 import { useState, useEffect } from "react";
-import {
-    Dialog,
-    DialogContent,
-    DialogHeader,
-    DialogTitle,
-    DialogFooter,
-} from "@/components/ui/dialog";
+import { FormSheet } from "@/components/shared/FormSheet";
+import { ConfirmDeleteDialog } from "@/components/shared/ConfirmDeleteDialog";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
 import { MoneyInput } from "@/components/shared/MoneyInput";
@@ -27,7 +22,7 @@ import {
     calculateNetAmount,
     formatBRL,
 } from "@/lib/financial-utils";
-import { getTodayStringInBrazil } from "@/lib/dateUtils";
+import { formatDateBR, getTodayStringInBrazil } from "@/lib/dateUtils";
 import { entrySchema, type EntryFormData } from "@/lib/schemas/entry";
 import { primeiraMensagem } from "@/lib/schemas/common";
 import type { Database } from "@/integrations/supabase/types";
@@ -38,11 +33,16 @@ interface Props {
     open: boolean;
     onClose: () => void;
     onSave: (data: EntryFormData) => Promise<void>;
+    /** Apaga o lançamento que está sendo editado (depois da confirmação). */
+    onDelete: (id: string) => void;
     type: "income" | "expense";
     editData?: FinancialEntry | null;
 }
 
-export function EntryFormDialog({ open, onClose, onSave, type, editData }: Props) {
+/** Folha de anotar ou alterar um gasto ou uma entrada da loja. Apagar também mora aqui. */
+export function EntryFormSheet({ open, onClose, onSave, onDelete, type, editData }: Props) {
+    const [confirmarApagar, setConfirmarApagar] = useState(false);
+    const nome = type === "income" ? "entrada" : "gasto";
     const [isSubmitting, setIsSubmitting] = useState(false);
     const [amount, setAmount] = useState<number | null>(null);
     const [formError, setFormError] = useState<string | null>(null);
@@ -73,7 +73,8 @@ export function EntryFormDialog({ open, onClose, onSave, type, editData }: Props
         }
     }, [editData, open]);
 
-    const handleSubmit = async () => {
+    const handleSubmit = async (e: React.FormEvent) => {
+        e.preventDefault();
         const parsed = entrySchema.safeParse({
             type,
             amount: amount ?? undefined,
@@ -98,27 +99,32 @@ export function EntryFormDialog({ open, onClose, onSave, type, editData }: Props
     };
 
     return (
-        <Dialog open={open} onOpenChange={(v) => !v && onClose()}>
-            <DialogContent className="sm:max-w-md">
-                <DialogHeader>
-                    <DialogTitle>
-                        {editData ? "Editar" : "Anotar"} {type === "income" ? "entrada" : "gasto"}
-                    </DialogTitle>
-                </DialogHeader>
+        <FormSheet
+            open={open}
+            onClose={onClose}
+            onSubmit={handleSubmit}
+            busy={isSubmitting}
+            title={`${editData ? "Alterar" : "Anotar"} ${nome}`}
+            footer={
+                <Button type="submit" disabled={isSubmitting}>
+                    {isSubmitting && <Loader2 className="animate-spin" />}
+                    {isSubmitting ? "Salvando..." : `Salvar ${nome}`}
+                </Button>
+            }
+        >
 
-                <div className="space-y-4 py-2">
                     {/* Valor */}
                     <div className="space-y-2">
-                        <Label>Valor (R$) *</Label>
+                        <Label>Valor</Label>
                         <MoneyInput value={amount} onChange={setAmount} required />
                     </div>
 
                     {/* Categoria */}
                     <div className="space-y-2">
-                        <Label>Categoria *</Label>
+                        <Label>Com o que foi</Label>
                         <Select value={category} onValueChange={setCategory}>
                             <SelectTrigger>
-                                <SelectValue placeholder="Selecione..." />
+                                <SelectValue placeholder="Escolha" />
                             </SelectTrigger>
                             <SelectContent>
                                 {categories.map((c) => (
@@ -133,7 +139,7 @@ export function EntryFormDialog({ open, onClose, onSave, type, editData }: Props
                     {/* Forma de Pagamento (só para receitas) */}
                     {type === "income" && (
                         <div className="space-y-2">
-                            <Label>Forma de Pagamento</Label>
+                            <Label>Como entrou</Label>
                             <Select value={paymentMethod} onValueChange={setPaymentMethod}>
                                 <SelectTrigger>
                                     <SelectValue />
@@ -153,7 +159,7 @@ export function EntryFormDialog({ open, onClose, onSave, type, editData }: Props
                             </Select>
                             {feePercent > 0 && numericAmount > 0 && (
                                 <p className="text-caption text-muted-foreground">
-                                    Taxa: {feePercent}% → Líquido: <span className="font-semibold text-primary">{formatBRL(netAmount)}</span>
+                                    Com a taxa de {feePercent}% do cartão, entram <span className="font-semibold text-foreground tabular-nums">{formatBRL(netAmount)}</span>.
                                 </p>
                             )}
                         </div>
@@ -161,7 +167,7 @@ export function EntryFormDialog({ open, onClose, onSave, type, editData }: Props
 
                     {/* Data */}
                     <div className="space-y-2">
-                        <Label>Data</Label>
+                        <Label>Quando</Label>
                         <Input
                             type="date"
                             value={entryDate}
@@ -171,30 +177,33 @@ export function EntryFormDialog({ open, onClose, onSave, type, editData }: Props
 
                     {/* Descrição */}
                     <div className="space-y-2">
-                        <Label>Descrição</Label>
+                        <Label>Observação (opcional)</Label>
                         <Textarea
-                            placeholder="Descrição opcional..."
+                            placeholder="Ex.: sacolas, frete, embalagem"
                             value={description}
                             onChange={(e) => setDescription(e.target.value)}
                             rows={2}
                         />
                     </div>
                     {formError && <p role="alert" className="text-sm text-destructive-text">{formError}</p>}
-                </div>
 
-                <DialogFooter>
-                    <Button variant="outline" onClick={onClose} disabled={isSubmitting}>
-                        Cancelar
-                    </Button>
-                    <Button
-                        onClick={handleSubmit}
-                        disabled={isSubmitting}
-                    >
-                        {isSubmitting && <Loader2 className="mr-2 h-4 w-4 animate-spin" />}
-                        {editData ? "Salvar" : "Registrar"}
-                    </Button>
-                </DialogFooter>
-            </DialogContent>
-        </Dialog>
+                    {editData && (
+                        <Button type="button" variant="link" size="sm" className="-ml-2 px-2 text-destructive-text" onClick={() => setConfirmarApagar(true)}>
+                            Apagar {type === "income" ? "esta entrada" : "este gasto"}
+                        </Button>
+                    )}
+
+            <ConfirmDeleteDialog
+                open={confirmarApagar}
+                title={type === "income" ? "Apagar esta entrada?" : "Apagar este gasto?"}
+                description={editData ? `${formatBRL(Number(editData.amount))}, em ${formatDateBR(editData.entry_date)}. Sai do caixa e não dá para desfazer.` : ""}
+                onCancel={() => setConfirmarApagar(false)}
+                onConfirm={() => {
+                    if (editData) onDelete(editData.id);
+                    setConfirmarApagar(false);
+                    onClose();
+                }}
+            />
+        </FormSheet>
     );
 }

@@ -1,5 +1,5 @@
 import { useState } from "react";
-import { Dialog, DialogContent, DialogDescription, DialogHeader, DialogTitle } from "@/components/ui/dialog";
+import { FormSheet } from "@/components/shared/FormSheet";
 import { Button } from "@/components/ui/button";
 import { Separator } from "@/components/ui/separator";
 import { CalendarClock, HandCoins, Loader2, Trash2, Undo2 } from "lucide-react";
@@ -65,19 +65,17 @@ export function ReceivableDetailDialog({ receivableId, onClose }: Props) {
     };
 
     return (
-        <Dialog open onOpenChange={(aberto) => !aberto && onClose()}>
-            <DialogContent className="sm:max-w-md max-h-[92vh] overflow-y-auto">
-                <DialogHeader className="text-left">
-                    <DialogTitle className="pr-6">{parcela.client_name || "Sem cliente"}</DialogTitle>
-                    <DialogDescription>
-                        {tituloDaParcela(parcela)}
-                        {parcela.products ? `. ${parcela.products}` : ""}
-                    </DialogDescription>
-                </DialogHeader>
+        <>
+            <FormSheet
+                open
+                onClose={onClose}
+                title={parcela.client_name || "Sem cliente"}
+                description={`${tituloDaParcela(parcela)}${parcela.products ? `. ${parcela.products}` : ""}`}
+            >
 
                 <div className="space-y-1">
                     <div className="flex items-center justify-between gap-3">
-                        <p className="text-3xl font-semibold tabular-nums tracking-tight">{formatBRL(aberta ? parcela.balance : parcela.amount_due)}</p>
+                        <p className="text-hero tabular-nums">{formatBRL(aberta ? parcela.balance : parcela.amount_due)}</p>
                         <ReceivableTag parcela={parcela} />
                     </div>
                     <p className="text-sm text-muted-foreground">{prazoDaParcela(parcela)}</p>
@@ -94,7 +92,7 @@ export function ReceivableDetailDialog({ receivableId, onClose }: Props) {
 
                 {aberta && (
                     <div className="space-y-2">
-                        <Button className="w-full h-11 gap-2 active:scale-95 transition-transform" onClick={() => setReceiving(true)}>
+                        <Button className="w-full" onClick={() => setReceiving(true)}>
                             <HandCoins className="h-4 w-4" /> Recebi
                         </Button>
                         <div className="grid grid-cols-2 gap-2 items-start">
@@ -162,7 +160,7 @@ export function ReceivableDetailDialog({ receivableId, onClose }: Props) {
                         <Trash2 className="h-4 w-4" /> Excluir cobrança
                     </Button>
                 )}
-            </DialogContent>
+            </FormSheet>
 
             {receiving && <ReceivePaymentDialog parcela={parcela} onClose={() => setReceiving(false)} />}
             {postponing && <PostponeDialog parcela={parcela} onClose={() => setPostponing(false)} />}
@@ -183,6 +181,6 @@ export function ReceivableDetailDialog({ receivableId, onClose }: Props) {
                 onCancel={() => setConfirmDelete(false)}
                 onConfirm={excluir}
             />
-        </Dialog>
+        </>
     );
 }

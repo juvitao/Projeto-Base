@@ -21,6 +21,19 @@ O que isso obriga, em todas as telas:
 5. **Computador e celular equivalentes.** Toda função existe nos dois. Cada tela é conferida em 1280x800 e em 390x844: sem rolagem horizontal, sem texto cortado, área de toque de 44 px, ação principal ao alcance do polegar.
 6. **Ritmo único de espaçamento** entre blocos (um valor só por tela), para nada parecer flutuando.
 
+### 0.1 Como a base aplica o ajuste (13/12/2026)
+
+Onde este trecho diverge das seções 2.6, 3 e 4, vale este trecho.
+
+- **Largura:** a casca (`DashboardLayout`) dá 1120 px às telas em grade (lista `TELAS_EM_GRADE`) e 720 px às de uma coluna. Não existe mais coluna de 640 px.
+- **Moldura da tela:** `shared/Page` (cabeçalho em card com título, frase e ação principal) e `shared/PageGrid` (duas colunas iguais no computador, cards da mesma linha com a mesma altura). Espaço entre blocos: 16 px, sempre.
+- **Ação principal no celular:** faixa fixa de largura total encostada em cima da barra inferior (não é botão flutuando). Por isso o círculo "Vender" da barra tem 48 px e sobe 12 px.
+- **Cards:** `SectionCard` tem o título dentro do card. `HeroNumber` é o card de topo e recebe embaixo os atalhos (`QuickActions`) ou linhas de resumo (`ListRow`).
+- **Linha:** `ListRow` sem `to` e sem `onClick` é linha parada, sem seta.
+- **Vazio e erro:** `EmptyState` e `LoadError` ocupam uma linha (ícone, frase, próximo passo). `ListSkeleton` é a espera de lista.
+- **Folha:** `shared/FormSheet` é o único componente de detalhe e formulário (440 px pela direita no computador, gaveta de baixo no celular, sobre `ui/sheet`). `ui/dialog` central fica só até cada tela migrar.
+- **Início:** cabeçalho "Início" com a data por extenso; cards Vendi hoje com atalhos, Cobrar hoje, Loja em resumo, Últimas vendas, Acabando no estoque e Pessoal.
+
 ---
 
 ## 1. Princípios
