@@ -2,7 +2,7 @@ import { useEffect, useMemo, useState } from "react";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
-import { Switch } from "@/components/ui/switch";
+import { SwitchField } from "@/components/shared/SwitchField";
 import { Popover, PopoverContent, PopoverTrigger } from "@/components/ui/popover";
 import { Command, CommandEmpty, CommandGroup, CommandInput, CommandItem, CommandList } from "@/components/ui/command";
 import { AlertCircle, Check, ChevronsUpDown, Clock, Loader2, Package, Plus } from "lucide-react";
@@ -147,13 +147,14 @@ export function BulkInventoryReview({ initialItems, onCancel, onConfirm, isCommi
                 </SectionCard>
 
                 <SectionCard title="Caixa">
-                    <label htmlFor="lote-gasto" className="flex min-h-16 cursor-pointer items-center gap-3 px-4 py-2">
-                        <span className="min-w-0 flex-1">
-                            <span className="block text-base font-medium">Lançar essa compra como gasto</span>
-                            <span className="block text-sm text-muted-foreground">Entra no caixa de hoje, um gasto por produto</span>
-                        </span>
-                        <Switch id="lote-gasto" checked={registrarDespesa} onCheckedChange={setRegistrarDespesa} />
-                    </label>
+                    <SwitchField
+                        id="lote-gasto"
+                        title="Lançar essa compra como gasto"
+                        text="Entra no caixa de hoje, um gasto por produto"
+                        checked={registrarDespesa}
+                        onCheckedChange={setRegistrarDespesa}
+                        className="min-h-16 rounded-none px-4 py-2"
+                    />
                     <ListRow title="Total da compra" subtitle="Pelo que você paga em cada produto" value={formatBRL(totalDaCompra)} />
                 </SectionCard>
             </PageGrid>

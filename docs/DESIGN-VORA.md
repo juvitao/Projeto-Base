@@ -40,6 +40,11 @@ Onde este trecho diverge das seções 2.6, 3 e 4, vale este trecho.
 - **Entrada em lote (grade de 1120 px):** card "Por foto" ao lado do card "Sem foto" (baixar modelo, enviar planilha, digitar). A conferência é uma tela com "Mesmo preço para todos", "Caixa" e um card com um bloco de campos por produto (sem tabela); o botão principal é "Adicionar N produtos" e a seta do cabeçalho volta para a escolha (`Page` aceita `onBack`).
 - **Pílulas:** `FilterPills` quebra para a linha de baixo quando não cabe; não rola de lado.
 - **Início:** cabeçalho "Início" com a data por extenso; cards Vendi hoje com atalhos, Cobrar hoje, Loja em resumo, Últimas vendas, Acabando no estoque e Pessoal.
+- **Minhas contas (grade de 1120 px):** card "Falta pagar este mês" com o seletor de mês e os avisos (atrasadas, vencem em 7 dias) em linhas, ao lado do card "Contas do mês" em faixas (Atrasadas, Esta semana, Resto do mês); pílulas "A pagar" e "Pagas" só quando há paga. Conta em folha (`BillDetailSheet`, `BillFormSheet`): "Paguei" no rodapé, "Editar" e "Apagar esta conta" em texto.
+- **Anotações (grade de 1120 px):** card "Novo lembrete" (campo, chave "É uma tarefa" que volta a desligada depois de guardar, botão "Guardar" dentro do card), e embaixo os cards "A fazer" (com "Feitas" recolhidas no fim) e "Anotações", sempre os dois. Edição em folha (`NoteEditSheet`).
+- **Configurações (grade de 1120 px):** card "Minha loja" com três linhas que abrem folha (`SettingsSheet`: Meus dados, Meta do mês e comissão, Texto da cobrança), ao lado do card "Minha conta" (e-mail, Modo escuro, Sair). Cada folha salva sozinha.
+- **Chave:** `shared/SwitchField` é a única chave com rótulo: a linha inteira é clicável, com 44 px ou mais.
+- **Telas de fora (entrar, criar conta, endereço que não existe):** um card só de 400 px no centro, com a marca em cima (`auth/EntryCard`); entrar e criar conta usam o mesmo formulário (`auth/AuthForm`).
 
 ---
 

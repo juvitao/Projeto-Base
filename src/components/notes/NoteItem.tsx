@@ -1,4 +1,4 @@
-import { Check } from "lucide-react";
+import { Check, ChevronRight } from "lucide-react";
 import { diffDays, formatDateBR, getTodayStringInBrazil } from "@/lib/dateUtils";
 import type { Anotacao } from "@/hooks/useNotes";
 
@@ -19,14 +19,14 @@ function prazo(note: Anotacao): { texto: string; atrasado: boolean } | null {
     return dias < 0 ? { texto: `Era para ${data}`, atrasado: true } : { texto: `Para ${data}`, atrasado: false };
 }
 
-/** Uma linha da lista de anotações: caixa de marcar (em afazer) e o texto, que abre a edição. */
+/** Linha de anotação, no desenho da ListRow: caixa de marcar de 44 px (em afazer) e o texto, que abre a folha de edição. */
 export function NoteItem({ note, onToggle, onOpen }: Props) {
     const feito = !!note.done_at;
     const quando = feito ? null : prazo(note);
     const primeiraLinha = note.content.split("\n")[0];
 
     return (
-        <div className="flex items-stretch" data-testid="anotacao">
+        <div className="flex min-h-16 items-stretch" data-testid="anotacao">
             {onToggle && (
                 <button
                     type="button"
@@ -34,24 +34,27 @@ export function NoteItem({ note, onToggle, onOpen }: Props) {
                     aria-checked={feito}
                     aria-label={feito ? `Desmarcar: ${primeiraLinha}` : `Marcar como feito: ${primeiraLinha}`}
                     onClick={() => onToggle(!feito)}
-                    className="group flex h-11 w-11 shrink-0 items-center justify-center self-center transition-transform active:scale-90"
+                    className="group ml-1.5 grid size-11 shrink-0 place-items-center self-center rounded-full transition-colors hover:bg-muted active:bg-border focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring"
                 >
-                    <span className={`flex h-5 w-5 items-center justify-center rounded-md border-2 ${feito ? "border-primary bg-primary text-primary-foreground" : "border-muted-foreground/50 group-hover:border-primary"}`}>
-                        {feito && <Check className="h-3.5 w-3.5" strokeWidth={3} />}
+                    <span className={`grid size-6 place-items-center rounded-md border-2 transition-colors ${feito ? "border-primary bg-primary text-primary-foreground" : "border-muted-foreground/50 group-hover:border-primary"}`}>
+                        {feito && <Check className="size-4" strokeWidth={3} aria-hidden />}
                     </span>
                 </button>
             )}
             <button
                 type="button"
                 onClick={onOpen}
-                className={`min-w-0 flex-1 py-3 pr-3 text-left hover:bg-muted/50 active:bg-muted ${onToggle ? "pl-1" : "pl-3"}`}
+                className={`flex min-w-0 flex-1 items-center gap-3 py-2 pr-4 text-left transition-colors hover:bg-muted active:bg-border focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-inset focus-visible:ring-ring ${onToggle ? "pl-1.5" : "pl-4"}`}
             >
-                <p className={`truncate text-sm font-medium ${feito ? "text-muted-foreground line-through" : ""}`}>{primeiraLinha}</p>
-                <p className={`text-caption ${quando?.atrasado ? "text-destructive-text" : "text-muted-foreground"}`}>
-                    {feito
-                        ? `Feito em ${formatDateBR(note.done_at)}`
-                        : quando?.texto ?? `Anotado em ${formatDateBR(note.created_at)}`}
-                </p>
+                <span className="min-w-0 flex-1">
+                    <span className={`block truncate text-base font-medium ${feito ? "text-muted-foreground line-through" : ""}`}>{primeiraLinha}</span>
+                    <span className={`block text-sm ${quando?.atrasado ? "text-destructive-text" : "text-muted-foreground"}`}>
+                        {feito
+                            ? `Feito em ${formatDateBR(note.done_at)}`
+                            : quando?.texto ?? `Anotado em ${formatDateBR(note.created_at)}`}
+                    </span>
+                </span>
+                <ChevronRight className="size-5 shrink-0 text-muted-foreground" aria-hidden />
             </button>
         </div>
     );

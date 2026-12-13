@@ -1,13 +1,17 @@
-import { useMemo, useState } from "react";
+import { useMemo, useState, type FormEvent } from "react";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
-import { Switch } from "@/components/ui/switch";
 import { Textarea } from "@/components/ui/textarea";
-import { ChevronDown, Loader2 } from "lucide-react";
+import { ChevronDown, ListTodo, Loader2, StickyNote } from "lucide-react";
+import { Page, PageGrid } from "@/components/shared/Page";
+import { SectionCard } from "@/components/shared/SectionCard";
+import { EmptyState } from "@/components/shared/EmptyState";
+import { ListSkeleton } from "@/components/shared/ListSkeleton";
 import { LoadError } from "@/components/shared/LoadError";
+import { SwitchField } from "@/components/shared/SwitchField";
 import { NoteItem } from "@/components/notes/NoteItem";
-import { NoteEditDialog } from "@/components/notes/NoteEditDialog";
+import { NoteEditSheet } from "@/components/notes/NoteEditSheet";
 import { useToast } from "@/hooks/use-toast";
 import { useNoteActions, useNotes, type Anotacao } from "@/hooks/useNotes";
 import { traduzErro } from "@/lib/errors";
@@ -42,7 +46,8 @@ const Notes = () => {
             .sort((a, b) => (b.done_at ?? "").localeCompare(a.done_at ?? "")),
     }), [notes]);
 
-    const handleSave = async () => {
+    const handleSave = async (e: FormEvent) => {
+        e.preventDefault();
         const parsed = noteSchema.safeParse({ kind: tarefa ? "afazer" : "nota", content, due_on: tarefa && dueOn ? dueOn : null });
         if (!parsed.success) {
             setFormError(primeiraMensagem(parsed.error));
@@ -52,8 +57,10 @@ const Notes = () => {
         setIsSaving(true);
         try {
             await saveNote(parsed.data);
+            // O campo volta ao começo: vazio e como anotação simples
             setContent("");
             setDueOn("");
+            setTarefa(false);
         } catch (err) {
             toast({ title: "A anotação não foi guardada", description: traduzErro(err), variant: "destructive" });
         } finally {
@@ -79,89 +86,78 @@ const Notes = () => {
     );
 
     return (
-        <div className="mx-auto max-w-2xl space-y-6">
-            <div>
-                <h1 className="text-title">Anotações</h1>
-                <p className="text-sm text-muted-foreground">O que você não pode esquecer. Só você vê.</p>
-            </div>
-
-            <div className="space-y-3 rounded-2xl border p-4 border-border bg-card">
-                <Label htmlFor="nova-anotacao" className="sr-only">Escreva um lembrete</Label>
-                <Textarea
-                    id="nova-anotacao"
-                    placeholder="Escreva um lembrete"
-                    value={content}
-                    onChange={(e) => { setContent(e.target.value); setFormError(null); }}
-                    rows={2}
-                    maxLength={5000}
-                    className="resize-none"
-                />
-                <div className="flex flex-wrap items-center justify-between gap-3">
-                    <div className="flex flex-wrap items-center gap-3">
-                        <div className="flex items-center gap-2">
-                            <Switch id="nova-tarefa" checked={tarefa} onCheckedChange={setTarefa} />
-                            <Label htmlFor="nova-tarefa">É uma tarefa</Label>
-                        </div>
+        <Page title="Anotações" subtitle="O que você não pode esquecer. Só você vê.">
+            <SectionCard title="Novo lembrete" className="h-auto">
+                <form onSubmit={handleSave} noValidate className="space-y-3 p-4">
+                    <Label htmlFor="nova-anotacao" className="sr-only">Escreva um lembrete</Label>
+                    <Textarea
+                        id="nova-anotacao"
+                        placeholder="Escreva um lembrete"
+                        value={content}
+                        onChange={(e) => { setContent(e.target.value); setFormError(null); }}
+                        rows={2}
+                        maxLength={5000}
+                        className="resize-none"
+                    />
+                    {formError && <p role="alert" className="text-sm text-destructive-text">{formError}</p>}
+                    <div className="flex flex-col gap-3 lg:flex-row lg:items-center">
+                        <SwitchField id="nova-tarefa" title="É uma tarefa" checked={tarefa} onCheckedChange={setTarefa} className="lg:w-52" />
                         {tarefa && (
-                            <div className="flex items-center gap-2">
-                                <Label htmlFor="nova-prazo" className="text-muted-foreground">Para quando</Label>
-                                <Input id="nova-prazo" type="date" value={dueOn} onChange={(e) => setDueOn(e.target.value)} className="w-auto" />
+                            <div className="flex items-center gap-3">
+                                <Label htmlFor="nova-prazo" className="shrink-0 text-base font-medium">Para quando</Label>
+                                <Input id="nova-prazo" type="date" value={dueOn} onChange={(e) => setDueOn(e.target.value)} className="lg:w-44" />
                             </div>
                         )}
+                        <Button type="submit" disabled={isSaving} className="lg:ml-auto">
+                            {isSaving && <Loader2 className="animate-spin" />}
+                            Guardar
+                        </Button>
                     </div>
-                    <Button onClick={handleSave} disabled={isSaving} className="gap-1.5 active:scale-95 transition-transform">
-                        {isSaving && <Loader2 className="h-4 w-4 animate-spin" />}
-                        Guardar
-                    </Button>
-                </div>
-                {formError && <p role="alert" className="text-sm text-destructive-text">{formError}</p>}
-            </div>
+                </form>
+            </SectionCard>
 
-            {isLoading ? (
-                <div className="flex h-32 items-center justify-center">
-                    <Loader2 className="h-6 w-6 animate-spin text-muted-foreground" />
-                </div>
-            ) : error ? (
+            {error ? (
                 <LoadError what="as anotações" message={error} onRetry={refetch} />
-            ) : notes.length === 0 ? (
-                <div className="rounded-2xl border p-8 text-center border-border bg-card">
-                    <p className="font-semibold">Nada anotado</p>
-                    <p className="text-sm text-muted-foreground">Use para lembrar encomenda, recado de cliente, o que comprar.</p>
-                </div>
             ) : (
-                <>
-                    {grupos.aFazer.length > 0 && (
-                        <section className="space-y-2" aria-labelledby="a-fazer">
-                            <h2 id="a-fazer" className="text-section">A fazer</h2>
-                            <div className="divide-y rounded-2xl border border-border bg-card overflow-hidden">{grupos.aFazer.map(linha)}</div>
-                        </section>
-                    )}
-                    {grupos.anotacoes.length > 0 && (
-                        <section className="space-y-2" aria-labelledby="anotacoes">
-                            <h2 id="anotacoes" className="text-section">Anotações</h2>
-                            <div className="divide-y rounded-2xl border border-border bg-card overflow-hidden">{grupos.anotacoes.map(linha)}</div>
-                        </section>
-                    )}
-                    {grupos.feitas.length > 0 && (
-                        <section className="space-y-2">
-                            <Button
-                                variant="ghost"
-                                size="sm"
-                                aria-expanded={feitasAbertas}
-                                onClick={() => setFeitasAbertas(!feitasAbertas)}
-                                className="gap-1.5 active:scale-95 transition-transform"
-                            >
-                                <ChevronDown className={`h-4 w-4 transition-transform ${feitasAbertas ? "rotate-180" : ""}`} />
-                                Feitas ({grupos.feitas.length})
-                            </Button>
-                            {feitasAbertas && <div className="divide-y rounded-2xl border border-border bg-card overflow-hidden">{grupos.feitas.map(linha)}</div>}
-                        </section>
-                    )}
-                </>
+                <PageGrid>
+                    <SectionCard title="A fazer">
+                        {isLoading ? (
+                            <ListSkeleton />
+                        ) : (
+                            <>
+                                {grupos.aFazer.length === 0 && (
+                                    <EmptyState icon={ListTodo} title="Nenhuma tarefa por fazer" text={'Para criar uma, ligue a chave "É uma tarefa" antes de guardar.'} />
+                                )}
+                                {grupos.aFazer.map(linha)}
+                                {grupos.feitas.length > 0 && (
+                                    <button
+                                        type="button"
+                                        aria-expanded={feitasAbertas}
+                                        onClick={() => setFeitasAbertas(!feitasAbertas)}
+                                        className="flex min-h-14 w-full items-center justify-between gap-3 px-4 text-left text-base font-medium transition-colors hover:bg-muted active:bg-border focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-inset focus-visible:ring-ring"
+                                    >
+                                        Feitas ({grupos.feitas.length})
+                                        <ChevronDown className={`size-5 shrink-0 text-muted-foreground transition-transform ${feitasAbertas ? "rotate-180" : ""}`} aria-hidden />
+                                    </button>
+                                )}
+                                {feitasAbertas && grupos.feitas.map(linha)}
+                            </>
+                        )}
+                    </SectionCard>
+                    <SectionCard title="Anotações">
+                        {isLoading ? (
+                            <ListSkeleton />
+                        ) : grupos.anotacoes.length === 0 ? (
+                            <EmptyState icon={StickyNote} title="Nada anotado" text="Use para lembrar encomenda, recado de cliente, o que comprar." />
+                        ) : (
+                            grupos.anotacoes.map(linha)
+                        )}
+                    </SectionCard>
+                </PageGrid>
             )}
 
-            {editando && <NoteEditDialog note={editando} onClose={() => setEditando(null)} />}
-        </div>
+            {editando && <NoteEditSheet note={editando} onClose={() => setEditando(null)} />}
+        </Page>
     );
 };
 
