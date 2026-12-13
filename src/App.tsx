@@ -18,6 +18,8 @@ import EntradaPorFoto from "./pages/EntradaPorFoto";
 import Financial from "./pages/Financial";
 import Receivables from "./pages/Receivables";
 import Sales from "./pages/Sales";
+import PersonalBills from "./pages/PersonalBills";
+import Notes from "./pages/Notes";
 import SettingsPage from "./pages/Settings";
 import Login from "./pages/Login";
 import SignUp from "./pages/SignUp";
@@ -150,6 +152,27 @@ const App = () => (
                   }
                 />
 
+                <Route
+                  path="/personal"
+                  element={
+                    <ProtectedRoute>
+                      <DashboardLayout>
+                        <PersonalBills />
+                      </DashboardLayout>
+                    </ProtectedRoute>
+                  }
+                />
+
+                <Route
+                  path="/notes"
+                  element={
+                    <ProtectedRoute>
+                      <DashboardLayout>
+                        <Notes />
+                      </DashboardLayout>
+                    </ProtectedRoute>
+                  }
+                />
 
                 <Route
                   path="/settings"

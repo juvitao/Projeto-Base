@@ -15,6 +15,7 @@ import {
 import { Table, TableBody, TableCell, TableHead, TableHeader, TableRow } from "@/components/ui/table";
 import { Loader2, Plus, Trash2, ChevronsUpDown, Check, AlertTriangle } from "lucide-react";
 import { useBrands } from "@/hooks/useInventory";
+import { useAuth } from "@/contexts/AuthContext";
 import { traduzErro } from "@/lib/errors";
 import { useToast } from "@/hooks/use-toast";
 import { formatBRL } from "@/lib/financial-utils";
@@ -40,6 +41,7 @@ function calcCost(salePrice: number, commissionPct: number): number {
 
 export function BulkInventoryReview({ initialItems, onCancel, onConfirm, isCommitting }: Props) {
     const { toast } = useToast();
+    const { profile } = useAuth();
     const { brands, createBrand } = useBrands();
     const [items, setItems] = useState<BulkInventoryItem[]>(initialItems);
 
@@ -48,16 +50,10 @@ export function BulkInventoryReview({ initialItems, onCancel, onConfirm, isCommi
     const [defaultCommission, setDefaultCommission] = useState("30");
     const [registrarDespesa, setRegistrarDespesa] = useState(false);
 
-    // Le comissao padrao do localStorage
+    // A comissão padrão vem do perfil da conta logada (Configurações), nunca do navegador
     useEffect(() => {
-        try {
-            const settingsRaw = Object.keys(localStorage).find((k) => k.startsWith("vora_settings_"));
-            if (settingsRaw) {
-                const settings = JSON.parse(localStorage.getItem(settingsRaw) || "{}");
-                if (settings.default_commission) setDefaultCommission(String(settings.default_commission));
-            }
-        } catch { /* ignore */ }
-    }, []);
+        if (profile?.default_commission != null) setDefaultCommission(String(profile.default_commission));
+    }, [profile?.default_commission]);
 
     // Aplica os defaults globais nas linhas que ainda nao tem preco definido
     const applyDefaultsToAll = () => {

@@ -12,7 +12,10 @@ export const queryClient = new QueryClient({
   },
 });
 
-/** Apaga tudo o que a conta deixou no navegador: cache de consultas e ajustes locais. */
+/**
+ * Apaga tudo o que a conta deixou no navegador: o cache de consultas e as chaves
+ * vora_settings_* que a versão antiga de Configurações gravava (hoje tudo fica no perfil).
+ */
 export function limparDadosDaConta() {
   queryClient.clear();
   Object.keys(localStorage)

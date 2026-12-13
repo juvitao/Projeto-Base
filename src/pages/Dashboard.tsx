@@ -26,6 +26,7 @@ import { traduzErro } from "@/lib/errors";
 import { addDays, formatDateBR, getTodayStringInBrazil, startOfMonth } from "@/lib/dateUtils";
 import { LoadError } from "@/components/shared/LoadError";
 import { RankingList } from "@/components/dashboard/RankingList";
+import { PersonalBillsLine } from "@/components/personal/PersonalBillsLine";
 import {
     BarChart,
     Bar,
@@ -367,6 +368,8 @@ const Dashboard = () => {
                 />
             </div>
             )}
+
+            <PersonalBillsLine />
         </div>
     );
 };

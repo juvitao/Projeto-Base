@@ -48,6 +48,8 @@ import {
   HandCoins,
   ShoppingCart,
   Settings,
+  Wallet,
+  NotebookPen,
   ShieldCheck,
   Bell,
   Sliders,
@@ -104,8 +106,15 @@ const mainMenuItems: MenuItem[] = [
   { title: "Cobranças", url: "/receivables", icon: HandCoins },
   { title: "Estoque", url: "/stock", icon: Package },
   { title: "Loja", url: "/financial", icon: CircleDollarSign },
-  { title: "Configurações", url: "/settings", icon: Settings },
 ];
+
+// Dinheiro e lembretes da pessoa, fora dos números da loja: ficam num grupo à parte no menu.
+const personalMenuItems: MenuItem[] = [
+  { title: "Minhas contas", url: "/personal", icon: Wallet },
+  { title: "Anotações", url: "/notes", icon: NotebookPen },
+];
+
+const settingsMenuItem: MenuItem = { title: "Configurações", url: "/settings", icon: Settings };
 
 export function AppSidebar() {
   const { state, isMobile, setOpenMobile, open, setOpen } = useSidebar();
@@ -296,6 +305,23 @@ export function AppSidebar() {
           <SidebarGroupContent className="p-0">
             <SidebarMenu className="gap-1 text-sidebar-foreground">
               {filteredMainMenu.map(renderMenuItem)}
+            </SidebarMenu>
+          </SidebarGroupContent>
+        </SidebarGroup>
+        <SidebarGroup className="p-0 mt-3 border-t border-border/50 pt-3">
+          {!isCollapsed && (
+            <SidebarGroupLabel className="h-auto px-5 pb-1 text-xs font-medium text-muted-foreground">Pessoal</SidebarGroupLabel>
+          )}
+          <SidebarGroupContent className="p-0">
+            <SidebarMenu className="gap-1 text-sidebar-foreground">
+              {personalMenuItems.map(renderMenuItem)}
+            </SidebarMenu>
+          </SidebarGroupContent>
+        </SidebarGroup>
+        <SidebarGroup className="p-0 mt-3 border-t border-border/50 pt-3">
+          <SidebarGroupContent className="p-0">
+            <SidebarMenu className="gap-1 text-sidebar-foreground">
+              {renderMenuItem(settingsMenuItem)}
             </SidebarMenu>
           </SidebarGroupContent>
         </SidebarGroup>

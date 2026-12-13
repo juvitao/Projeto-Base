@@ -83,3 +83,18 @@ export function ultimoDiaDoMes(mes: string): string {
     const [ano, numero] = mes.split("-").map(Number);
     return new Date(Date.UTC(ano, numero, 0)).toISOString().slice(0, 10);
 }
+
+/** Soma (ou subtrai) meses a um mês "AAAA-MM". */
+export function somarMeses(mes: string, quantidade: number): string {
+    const [ano, numero] = mes.split("-").map(Number);
+    return new Date(Date.UTC(ano, numero - 1 + quantidade, 1)).toISOString().slice(0, 7);
+}
+
+const MESES = ["Janeiro", "Fevereiro", "Março", "Abril", "Maio", "Junho", "Julho", "Agosto", "Setembro", "Outubro", "Novembro", "Dezembro"];
+
+/** Nome de um mês "AAAA-MM". O ano só aparece quando não é o ano corrente. */
+export function nomeDoMes(mes: string): string {
+    const [ano, numero] = mes.split("-");
+    const nome = MESES[Number(numero) - 1] ?? mes;
+    return ano === getTodayStringInBrazil().slice(0, 4) ? nome : `${nome} de ${ano}`;
+}
