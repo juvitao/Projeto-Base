@@ -45,7 +45,7 @@ export function BillsList({ id, title, bills, onOpen }: Props) {
                             className="flex w-full items-center gap-3 p-3 text-left hover:bg-muted/50 active:bg-muted"
                         >
                             <div className="min-w-0 flex-1">
-                                <p className="truncate text-sm font-medium">{conta.description}</p>
+                                <p className="line-clamp-2 break-words text-sm font-medium">{conta.description}</p>
                                 <p className="truncate text-caption text-muted-foreground">{prazoDaConta(conta, hoje)}</p>
                             </div>
                             <div className="shrink-0 space-y-1 text-right">

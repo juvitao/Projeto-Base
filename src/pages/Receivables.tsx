@@ -117,7 +117,7 @@ const Receivables = () => {
                                 {devedorasVisiveis.map((d) => (
                                     <div key={d.chave} className="flex flex-col sm:flex-row sm:items-center sm:justify-between gap-2 p-3" data-testid="devedora">
                                         <div className="min-w-0">
-                                            <p className="font-medium text-sm truncate">{d.nome}</p>
+                                            <p className="font-medium text-sm line-clamp-2 break-words">{d.nome}</p>
                                             <p className="text-caption text-muted-foreground">
                                                 {d.parcelas === 1 ? "1 parcela em aberto" : `${d.parcelas} parcelas em aberto`}
                                                 {d.vencido > 0 && <span className="text-destructive-text">, {formatBRL(d.vencido)} atrasado</span>}
@@ -170,8 +170,8 @@ const Receivables = () => {
                                         className="w-full flex items-center gap-3 p-3 text-left hover:bg-muted/50 active:bg-muted"
                                     >
                                         <div className="min-w-0 flex-1">
-                                            <p className="font-medium text-sm truncate">{p.client_name || "Sem cliente"}</p>
-                                            <p className="text-caption text-muted-foreground truncate">
+                                            <p className="font-medium text-sm line-clamp-2 break-words">{p.client_name || "Sem cliente"}</p>
+                                            <p className="text-caption text-muted-foreground line-clamp-2 break-words">
                                                 {tituloDaParcela(p)}, {prazoDaParcela(p).toLowerCase()}
                                                 {p.is_deferred && p.last_deferral_reason ? ` (${p.last_deferral_reason})` : ""}
                                             </p>

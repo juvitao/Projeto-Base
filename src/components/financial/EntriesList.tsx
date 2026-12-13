@@ -79,8 +79,8 @@ export function EntriesList({ entries, isLoading, error, onRetry, type, onEdit, 
                     return (
                         <li key={entry.id} className="flex min-h-16 items-center gap-2 py-2 pl-4 pr-2" data-testid="lancamento">
                             <div className="min-w-0 flex-1">
-                                <p className="truncate text-base font-medium">{getCategoryLabel(entry.category)}</p>
-                                <p className="truncate text-sm text-muted-foreground">{detalhe}</p>
+                                <p className="line-clamp-2 break-words text-base font-medium">{getCategoryLabel(entry.category)}</p>
+                                <p className="line-clamp-2 break-words text-sm text-muted-foreground">{detalhe}</p>
                             </div>
                             <p className="shrink-0 text-base font-semibold tabular-nums">
                                 {formatBRL(type === "income" ? entry.net_amount ?? entry.amount : entry.amount)}

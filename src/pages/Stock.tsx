@@ -134,7 +134,7 @@ const Stock = () => {
                                         className="flex w-full items-center gap-3 p-3 text-left hover:bg-muted/50 active:bg-muted focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring"
                                     >
                                         <div className="min-w-0 flex-1 space-y-1">
-                                            <p className="font-medium text-sm truncate">{i.product_name}</p>
+                                            <p className="font-medium text-sm line-clamp-2 break-words">{i.product_name}</p>
                                             <p className="text-caption text-muted-foreground truncate">{i.brand_name ?? "Sem marca"}</p>
                                             <StockTags item={i} />
                                         </div>

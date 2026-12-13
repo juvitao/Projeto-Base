@@ -75,7 +75,7 @@ const Clients = () => {
             {grupos.todas.length === 1 ? "1 cliente cadastrada" : `${grupos.todas.length} clientes cadastradas`}
           </p>
         </div>
-        <div className="flex gap-2">
+        <div className="flex flex-wrap gap-2">
           <Button variant="outline" onClick={() => setBulkImportOpen(true)} className="h-11 px-4 gap-2 active:scale-95 transition-transform">
             <Upload className="w-4 h-4" /> Importar clientes
           </Button>
@@ -96,7 +96,7 @@ const Clients = () => {
         />
       </div>
 
-      <div className="flex gap-2 overflow-x-auto pb-1" role="group" aria-label="Filtrar clientes">
+      <div className="flex flex-wrap gap-2" role="group" aria-label="Filtrar clientes">
         {pilulas.map((p) => (
           <button
             key={p.id}
@@ -157,8 +157,8 @@ const Clients = () => {
                   {iniciais(client.name)}
                 </span>
                 <span className="min-w-0 flex-1">
-                  <span className="block text-base font-medium truncate">{client.name}</span>
-                  <span className="block text-sm text-muted-foreground truncate">
+                  <span className="block text-base font-medium break-words">{client.name}</span>
+                  <span className="block text-sm text-muted-foreground break-words">
                     {client.last_sale_at ? `Última compra ${formatDateBR(client.last_sale_at)}` : "Ainda não comprou"}
                     {client.phone ? `, ${client.phone}` : ""}
                   </span>

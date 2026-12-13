@@ -236,7 +236,7 @@ export function SaleFormSheet({ open, onClose }: Props) {
                 <SheetContent className="w-full sm:max-w-lg p-0 flex flex-col overflow-hidden">
                     <SheetHeader className="px-5 py-4 border-b bg-muted/30">
                         <SheetTitle className="flex items-center gap-2.5 text-lg font-semibold tracking-tight">
-                            <ShoppingCart className="h-5 w-5 text-primary" /> Nova Venda
+                            <ShoppingCart className="h-5 w-5 text-primary" /> Nova venda
                         </SheetTitle>
                     </SheetHeader>
 
@@ -273,7 +273,7 @@ export function SaleFormSheet({ open, onClose }: Props) {
                                                     />
                                                 </div>
                                                 <div>
-                                                    <Label className="text-caption text-muted-foreground">Valor Un.</Label>
+                                                    <Label className="text-caption text-muted-foreground">Valor de cada</Label>
                                                     <MoneyInput
                                                         value={item.unit_price || null}
                                                         onChange={(v) => updateCartItem(item.id, "unit_price", v ?? 0)}
@@ -287,7 +287,7 @@ export function SaleFormSheet({ open, onClose }: Props) {
                                                 </div>
                                             </div>
                                         </div>
-                                        <Button variant="ghost" size="icon" className="h-8 w-8 text-destructive-text shrink-0 mt-1 active:scale-90 transition-transform" title="Tirar da venda" onClick={() => removeCartItem(item.id)}>
+                                        <Button type="button" variant="ghost" size="icon" className="text-destructive-text shrink-0 hover:bg-muted" title="Tirar da venda" aria-label={`Tirar ${item.name || "produto"} da venda`} onClick={() => removeCartItem(item.id)}>
                                             <Trash2 className="h-3.5 w-3.5" />
                                         </Button>
                                     </div>
@@ -372,7 +372,7 @@ export function SaleFormSheet({ open, onClose }: Props) {
                                 <Label className="text-sm font-semibold">Pagamento</Label>
                                 <div className="grid grid-cols-2 gap-3">
                                     <div className="space-y-1">
-                                        <Label className="text-caption text-muted-foreground">Data da Venda</Label>
+                                        <Label className="text-caption text-muted-foreground">Data da venda</Label>
                                         <Input type="date" value={saleDate} onChange={(e) => setSaleDate(e.target.value)} />
                                     </div>
                                     <div className="space-y-1">
@@ -410,7 +410,7 @@ export function SaleFormSheet({ open, onClose }: Props) {
                                                 <MoneyInput value={downPayment} onChange={setDownPayment} />
                                             </div>
                                             <div className="space-y-1">
-                                                <Label className="text-caption">1ª Parcela</Label>
+                                                <Label className="text-caption">1ª parcela</Label>
                                                 <Input
                                                     type="date"
                                                     value={firstInstallmentDate}
@@ -441,7 +441,7 @@ export function SaleFormSheet({ open, onClose }: Props) {
                                         {/* Installments list */}
                                         {installments.length > 0 && (
                                             <div className="space-y-2 mt-2">
-                                                <p className="text-caption text-muted-foreground">Cronograma de Parcelas</p>
+                                                <p className="text-caption text-muted-foreground">Parcelas combinadas</p>
                                                 {downPaymentNum > 0 && (
                                                     <div className="flex justify-between text-caption bg-primary-soft px-2 py-1.5 rounded">
                                                         <span className="text-primary">Entrada</span>
@@ -510,7 +510,7 @@ export function SaleFormSheet({ open, onClose }: Props) {
                             {isSubmitting ? (
                                 <><Loader2 className="mr-2 h-4 w-4 animate-spin" /> Salvando...</>
                             ) : (
-                                <>Finalizar Venda · {formatBRL(total)}</>
+                                <>Finalizar venda · {formatBRL(total)}</>
                             )}
                         </Button>
                         {formError && <p role="alert" className="text-center text-caption text-destructive-text">{formError}</p>}

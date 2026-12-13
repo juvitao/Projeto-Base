@@ -43,8 +43,8 @@ export function ListRow({ title, subtitle, value, tag, leading, to, onClick, "da
                 </span>
             )}
             <span className="min-w-0 flex-1">
-                <span className="block truncate text-base font-medium">{title}</span>
-                {subtitle && <span className="block truncate text-sm text-muted-foreground">{subtitle}</span>}
+                <span className="block break-words text-base font-medium">{title}</span>
+                {subtitle && <span className="block break-words text-sm text-muted-foreground">{subtitle}</span>}
             </span>
             {(value !== undefined || tag) && (
                 <span className="flex shrink-0 flex-col items-end gap-1">
