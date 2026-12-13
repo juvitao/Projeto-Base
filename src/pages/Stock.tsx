@@ -1,327 +1,174 @@
-import { useState, useMemo } from "react";
-import { useNavigate } from "react-router-dom";
-import {
-    Package,
-    Plus,
-    Search,
-    Edit2,
-    Trash2,
-    AlertCircle,
-    Loader2,
-    Camera,
-} from "lucide-react";
+import { useMemo, useState } from "react";
+import { useSearchParams } from "react-router-dom";
+import { ChevronRight, Loader2, Plus, Search } from "lucide-react";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
-import { Card, CardContent } from "@/components/ui/card";
-import {
-    Select,
-    SelectContent,
-    SelectItem,
-    SelectTrigger,
-    SelectValue,
-} from "@/components/ui/select";
-import {
-    Dialog,
-    DialogContent,
-    DialogHeader,
-    DialogTitle,
-    DialogFooter,
-} from "@/components/ui/dialog";
-import { Label } from "@/components/ui/label";
-
-import { useInventory, useBrands, type InventoryWithProduct } from "@/hooks/useInventory";
-import { AddToInventoryDialog } from "@/components/stock/AddToInventoryDialog";
-import { formatBRL } from "@/lib/financial-utils";
-import { MoneyInput } from "@/components/shared/MoneyInput";
+import { useToast } from "@/hooks/use-toast";
+import { useInventory, useInventoryActions, type ItemDeEstoque } from "@/hooks/useInventory";
+import { StockEntryDialog } from "@/components/stock/StockEntryDialog";
+import { StockAdjustDialog } from "@/components/stock/StockAdjustDialog";
+import { StockEditDialog } from "@/components/stock/StockEditDialog";
+import { StockHistorySheet } from "@/components/stock/StockHistorySheet";
+import { StockItemDialog, type AcaoDoItem } from "@/components/stock/StockItemDialog";
+import { StockTags } from "@/components/stock/StockTags";
 import { LoadError } from "@/components/shared/LoadError";
 import { ConfirmDeleteDialog } from "@/components/shared/ConfirmDeleteDialog";
-import { stockEditSchema } from "@/lib/schemas/stockEntry";
-import { primeiraMensagem } from "@/lib/schemas/common";
+import { traduzErro } from "@/lib/errors";
+import { formatBRL } from "@/lib/financial-utils";
+
+const FILTROS = ["todos", "acabando", "vencendo", "zerados"] as const;
+type Filtro = (typeof FILTROS)[number];
+
+const PILULAS: { id: Filtro; rotulo: string }[] = [
+    { id: "todos", rotulo: "Todos" },
+    { id: "acabando", rotulo: "Acabando" },
+    { id: "vencendo", rotulo: "Vencendo em 30 dias" },
+    { id: "zerados", rotulo: "Zerados" },
+];
+
+const VAZIO: Record<Filtro, string> = {
+    todos: "Nenhum produto encontrado.",
+    acabando: "Nenhum produto acabando. O aviso aparece quando a quantidade chega ao mínimo que você definiu no produto.",
+    vencendo: "Nenhum produto vencido ou vencendo nos próximos 30 dias.",
+    zerados: "Nenhum produto zerado.",
+};
 
 const Stock = () => {
-    const navigate = useNavigate();
-    const { inventory, isLoading, error, fetchInventory, addToInventory, updateInventory, deleteInventoryItem } = useInventory();
-    const { brands } = useBrands();
+    const { toast } = useToast();
+    const [params] = useSearchParams();
+    const { inventory, isLoading, error, refetch } = useInventory();
+    const { archiveItem } = useInventoryActions();
 
-    const [searchQuery, setSearchQuery] = useState("");
-    const [brandFilter, setBrandFilter] = useState("all");
-    const [addDialogOpen, setAddDialogOpen] = useState(false);
+    const filtroDaUrl = params.get("filtro") as Filtro | null;
+    const [filtro, setFiltro] = useState<Filtro>(filtroDaUrl && FILTROS.includes(filtroDaUrl) ? filtroDaUrl : "todos");
+    const [busca, setBusca] = useState("");
+    const [novaEntrada, setNovaEntrada] = useState(false);
+    // Item aberto e o que se está fazendo com ele ("ficha" é a tela de detalhes)
+    const [aberto, setAberto] = useState<{ id: string; acao: AcaoDoItem | "ficha" } | null>(null);
 
-    // Edit modal
-    const [editItem, setEditItem] = useState<InventoryWithProduct | null>(null);
-    const [editQty, setEditQty] = useState("");
-    const [editCost, setEditCost] = useState<number | null>(null);
-    const [editSale, setEditSale] = useState<number | null>(null);
-    const [editError, setEditError] = useState<string | null>(null);
+    const grupos = useMemo(() => {
+        const ativos = inventory.filter((i) => !i.archived_at);
+        return {
+            todos: ativos,
+            acabando: ativos.filter((i) => i.is_low_stock && i.quantity > 0),
+            vencendo: ativos.filter((i) => i.expiry_status !== "ok"),
+            zerados: ativos.filter((i) => i.quantity === 0),
+        } satisfies Record<Filtro, ItemDeEstoque[]>;
+    }, [inventory]);
 
-    // Exclusão só depois da confirmação
-    const [itemToDelete, setItemToDelete] = useState<InventoryWithProduct | null>(null);
+    const termo = busca.trim().toLowerCase();
+    const lista = grupos[filtro].filter((i) =>
+        !termo || i.product_name.toLowerCase().includes(termo) || (i.brand_name ?? "").toLowerCase().includes(termo));
 
-    const openEdit = (item: InventoryWithProduct) => {
-        setEditItem(item);
-        setEditQty(String(item.quantity));
-        setEditCost(Number(item.cost_price));
-        setEditSale(Number(item.sale_price));
-        setEditError(null);
-    };
+    // O item aberto vem sempre da lista atual, para a ficha mostrar o número novo depois de uma entrada ou ajuste
+    const item = aberto ? inventory.find((i) => i.id === aberto.id) : undefined;
+    const voltarParaFicha = () => setAberto(aberto ? { id: aberto.id, acao: "ficha" } : null);
 
-    const handleEditSave = async () => {
-        if (!editItem) return;
-        const parsed = stockEditSchema.safeParse({
-            quantity: editQty.trim() === "" ? undefined : Number(editQty),
-            cost_price: editCost ?? undefined,
-            sale_price: editSale ?? undefined,
-        });
-        if (!parsed.success) {
-            setEditError(primeiraMensagem(parsed.error));
-            return;
+    const arquivar = async (alvo: ItemDeEstoque) => {
+        setAberto(null);
+        try {
+            await archiveItem.mutateAsync(alvo.id);
+            toast({ title: "Produto arquivado", description: "Uma nova entrada desse produto traz ele de volta para a lista." });
+        } catch (err) {
+            toast({ title: "O produto não foi arquivado", description: traduzErro(err), variant: "destructive" });
         }
-        await updateInventory(editItem.id, parsed.data);
-        setEditItem(null);
     };
-
-    const filtered = inventory.filter((item) => {
-        const matchesSearch = !searchQuery ||
-            item.master_product?.name.toLowerCase().includes(searchQuery.toLowerCase()) ||
-            item.master_product?.brand?.name.toLowerCase().includes(searchQuery.toLowerCase());
-        const matchesBrand = brandFilter === "all" || item.master_product?.brand?.id === brandFilter;
-        return matchesSearch && matchesBrand;
-    });
-
-    const groupedInventory = useMemo(() => {
-        const groups: Record<string, typeof filtered> = {};
-        for (const item of filtered) {
-            const bName = item.master_product?.brand?.name || "Sem Marca";
-            if (!groups[bName]) groups[bName] = [];
-            groups[bName].push(item);
-        }
-        return Object.entries(groups).sort((a, b) => a[0].localeCompare(b[0]));
-    }, [filtered]);
-
-    const totalStockValue = inventory.reduce((sum, i) => sum + i.quantity * i.sale_price, 0);
-    const totalCostValue = inventory.reduce((sum, i) => sum + i.quantity * i.cost_price, 0);
-    const projectedProfit = totalStockValue - totalCostValue;
 
     return (
-        <div className="space-y-6 max-w-7xl mx-auto px-4 pb-20">
-            {/* HEADER */}
-            <div className="flex flex-col md:flex-row md:items-center justify-between gap-4">
-                <div className="space-y-1">
-                    <h1 className="text-2xl sm:text-3xl font-black tracking-tight uppercase flex items-center gap-3">
-                        <Package className="w-7 h-7 text-primary" /> Meu Estoque
-                    </h1>
-                    <p className="text-muted-foreground text-sm">Catálogo de marcas • Estoque pessoal</p>
-                </div>
-                <div className="flex flex-wrap gap-2">
-                    <Button
-                        variant="outline"
-                        onClick={() => navigate("/stock/entrada-foto")}
-                        className="font-bold uppercase text-xs h-11 px-4 gap-2"
-                    >
-                        <Camera className="w-4 h-4" /> Entrada em Massa
-                    </Button>
-                    <Button onClick={() => setAddDialogOpen(true)} className="font-bold uppercase text-xs h-11 px-6 gap-2">
-                        <Plus className="w-4 h-4" /> Entrada de Mercadoria
-                    </Button>
-                </div>
+        <div className="space-y-6">
+            <div className="flex flex-wrap items-center justify-between gap-3">
+                <h1 className="text-2xl font-semibold tracking-tight">Estoque</h1>
+                <Button onClick={() => setNovaEntrada(true)} className="gap-2 active:scale-95 transition-transform">
+                    <Plus className="h-4 w-4" /> Entrada de produto
+                </Button>
             </div>
 
-            {/* KPIs: somem quando a leitura falhou, para zero não passar por número real */}
-            {!error && (
-            <div className="grid grid-cols-2 lg:grid-cols-4 gap-4">
-                <Card>
-                    <CardContent className="p-4">
-                        <p className="text-xs text-muted-foreground font-bold uppercase">Itens no Estoque</p>
-                        <p className="text-2xl font-black">{inventory.length}</p>
-                    </CardContent>
-                </Card>
-                <Card>
-                    <CardContent className="p-4">
-                        <p className="text-xs text-muted-foreground font-bold uppercase">Valor de Estoque</p>
-                        <p className="text-2xl font-black">{formatBRL(totalStockValue)}</p>
-                    </CardContent>
-                </Card>
-                <Card>
-                    <CardContent className="p-4">
-                        <p className="text-xs text-muted-foreground font-bold uppercase">Custo de Estoque</p>
-                        <p className="text-2xl font-black">{formatBRL(totalCostValue)}</p>
-                    </CardContent>
-                </Card>
-                <Card>
-                    <CardContent className="p-4">
-                        <p className="text-xs font-bold uppercase text-emerald-500">Lucro Previsto</p>
-                        <p className={`text-2xl font-black ${projectedProfit >= 0 ? "text-emerald-500" : "text-red-500"}`}>
-                            {formatBRL(projectedProfit)}
-                        </p>
-                    </CardContent>
-                </Card>
-            </div>
+            {error ? (
+                <LoadError what="o estoque" message={error} onRetry={refetch} />
+            ) : isLoading ? (
+                <div className="flex items-center justify-center h-32">
+                    <Loader2 className="h-6 w-6 animate-spin text-muted-foreground" />
+                </div>
+            ) : grupos.todos.length === 0 ? (
+                <div className="rounded-xl border p-8 text-center space-y-1">
+                    <p className="font-medium">Seu estoque está vazio</p>
+                    <p className="text-sm text-muted-foreground">Registre o que você comprou para vender.</p>
+                </div>
+            ) : (
+                <>
+                    <div className="relative">
+                        <Search className="absolute left-3 top-1/2 -translate-y-1/2 h-4 w-4 text-muted-foreground" />
+                        <Input
+                            aria-label="Buscar produto ou marca"
+                            placeholder="Buscar produto ou marca"
+                            className="pl-9"
+                            value={busca}
+                            onChange={(e) => setBusca(e.target.value)}
+                        />
+                    </div>
+
+                    <div className="flex flex-wrap gap-2" role="group" aria-label="Filtrar estoque">
+                        {PILULAS.map((p) => (
+                            <button
+                                key={p.id}
+                                type="button"
+                                aria-pressed={filtro === p.id}
+                                onClick={() => setFiltro(p.id)}
+                                className={`h-9 rounded-full border px-3.5 text-sm font-medium transition-transform active:scale-95 ${filtro === p.id ? "bg-primary text-primary-foreground border-primary" : "bg-background hover:bg-muted"}`}
+                            >
+                                {p.rotulo} {grupos[p.id].length}
+                            </button>
+                        ))}
+                    </div>
+
+                    {lista.length === 0 ? (
+                        <p className="rounded-xl border p-6 text-center text-sm text-muted-foreground">{VAZIO[filtro]}</p>
+                    ) : (
+                        <ul className="rounded-xl border divide-y">
+                            {lista.map((i) => (
+                                <li key={i.id}>
+                                    <button
+                                        type="button"
+                                        data-testid="item-estoque"
+                                        onClick={() => setAberto({ id: i.id, acao: "ficha" })}
+                                        className="flex w-full items-center gap-3 p-3 text-left hover:bg-muted/50 active:bg-muted focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring"
+                                    >
+                                        <div className="min-w-0 flex-1 space-y-1">
+                                            <p className="font-medium text-sm truncate">{i.product_name}</p>
+                                            <p className="text-xs text-muted-foreground truncate">{i.brand_name ?? "Sem marca"}</p>
+                                            <StockTags item={i} />
+                                        </div>
+                                        <div className="shrink-0 text-right">
+                                            <p className="text-sm font-semibold tabular-nums">{i.quantity === 1 ? "1 unidade" : `${i.quantity} unidades`}</p>
+                                            <p className="text-xs text-muted-foreground tabular-nums">{formatBRL(i.sale_price)}</p>
+                                        </div>
+                                        <ChevronRight className="h-4 w-4 shrink-0 text-muted-foreground" />
+                                    </button>
+                                </li>
+                            ))}
+                        </ul>
+                    )}
+                </>
             )}
 
-            {/* FILTERS */}
-            <div className="flex flex-col sm:flex-row gap-3">
-                <div className="relative flex-1">
-                    <Search className="absolute left-3 top-1/2 -translate-y-1/2 h-4 w-4 text-muted-foreground" />
-                    <Input
-                        placeholder="Buscar por produto ou marca..."
-                        className="pl-9"
-                        value={searchQuery}
-                        onChange={(e) => setSearchQuery(e.target.value)}
-                    />
-                </div>
-                <Select value={brandFilter} onValueChange={setBrandFilter}>
-                    <SelectTrigger className="w-full sm:w-48">
-                        <SelectValue placeholder="Todas as marcas" />
-                    </SelectTrigger>
-                    <SelectContent>
-                        <SelectItem value="all">Todas as Marcas</SelectItem>
-                        {brands.map((b) => (
-                            <SelectItem key={b.id} value={b.id}>
-                                {b.name}
-                            </SelectItem>
-                        ))}
-                    </SelectContent>
-                </Select>
-            </div>
+            {novaEntrada && <StockEntryDialog onClose={() => setNovaEntrada(false)} />}
 
-            {/* PRODUCT GROUPS */}
-            <div className="space-y-10">
-                {error ? (
-                    <LoadError what="o estoque" message={error} onRetry={fetchInventory} />
-                ) : isLoading ? (
-                    <div className="py-20 flex flex-col items-center justify-center gap-4 text-muted-foreground">
-                        <Loader2 className="w-8 h-8 animate-spin text-primary" />
-                        <p className="font-bold uppercase text-xs">Carregando estoque...</p>
-                    </div>
-                ) : filtered.length === 0 ? (
-                    <div className="py-20 flex flex-col items-center justify-center border-2 border-dashed rounded-xl text-muted-foreground">
-                        <AlertCircle className="w-10 h-10 mb-3 opacity-30" />
-                        <p className="font-bold">Nenhum item encontrado.</p>
-                        <p className="text-xs mt-1">Use "Entrada de Mercadoria" para adicionar.</p>
-                    </div>
-                ) : (
-                    groupedInventory.map(([brandName, items]) => {
-                        return (
-                            <section key={brandName} className="space-y-4">
-                                <div className="flex items-center gap-2 border-b pb-2">
-                                    <h2 className="text-lg font-black uppercase tracking-tight">{brandName}</h2>
-                                    <span className="text-xs text-muted-foreground bg-muted px-2 py-0.5 rounded-full font-bold">
-                                        {items.length} {items.length === 1 ? 'item' : 'itens'}
-                                    </span>
-                                </div>
-                                <div className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-3 gap-5">
-                                    {items.map((item) => {
-                                        const brand = item.master_product?.brand;
-                                        const product = item.master_product;
-                                        return (
-                                            <Card key={item.id} className="overflow-hidden group hover:border-primary/50 transition-all flex flex-col">
-                                                <div className="p-4 pb-2">
-                                                    <div className="flex justify-between items-start">
-                                                        <div className="space-y-1.5 flex-1 min-w-0">
-                                                            {brand && (
-                                                                <span className="inline-flex items-center text-[10px] font-black uppercase px-2 py-0.5 rounded-full border bg-muted text-muted-foreground">
-                                                                    {brand.name}
-                                                                </span>
-                                                            )}
-                                                            <p className="text-base font-bold tracking-tight leading-tight truncate">
-                                                                {product?.name ?? "Produto"}
-                                                            </p>
-                                                            <div className="flex items-center gap-2">
-                                                                {product?.category && (
-                                                                    <p className="text-xs text-muted-foreground">{product.category}</p>
-                                                                )}
-                                                                {item.expiration_date && (
-                                                                    <span className="text-[10px] font-bold bg-yellow-500/10 text-yellow-600 px-1.5 py-0.5 rounded">
-                                                                        Val: {item.expiration_date}
-                                                                    </span>
-                                                                )}
-                                                            </div>
-                                                        </div>
-                                                        <div className="flex gap-1 opacity-0 group-hover:opacity-100 transition-opacity shrink-0 ml-2">
-                                                            <Button variant="ghost" size="icon" className="h-7 w-7 active:scale-90 transition-transform" title="Editar" onClick={() => openEdit(item)}>
-                                                                <Edit2 className="w-3.5 h-3.5" />
-                                                            </Button>
-                                                            <Button variant="ghost" size="icon" className="h-7 w-7 text-destructive active:scale-90 transition-transform" title="Excluir" onClick={() => setItemToDelete(item)}>
-                                                                <Trash2 className="w-3.5 h-3.5" />
-                                                            </Button>
-                                                        </div>
-                                                    </div>
-                                                </div>
-                                                <CardContent className="p-4 pt-1 mt-auto">
-                                                    <div className="grid grid-cols-3 gap-3 pt-3 border-t border-border/50">
-                                                        <div>
-                                                            <p className="text-[9px] font-bold text-muted-foreground uppercase">Qtd</p>
-                                                            <p className={`text-lg font-black ${item.quantity <= 3 ? (item.quantity === 0 ? "text-red-500" : "text-yellow-500") : ""}`}>
-                                                                {item.quantity}
-                                                            </p>
-                                                        </div>
-                                                        <div>
-                                                            <p className="text-[9px] font-bold text-muted-foreground uppercase">Custo</p>
-                                                            <p className="text-sm font-bold text-muted-foreground">{formatBRL(item.cost_price)}</p>
-                                                        </div>
-                                                        <div>
-                                                            <p className="text-[9px] font-bold text-primary uppercase">Venda</p>
-                                                            <p className="text-sm font-black">{formatBRL(item.sale_price)}</p>
-                                                        </div>
-                                                    </div>
-                                                </CardContent>
-                                            </Card>
-                                        );
-                                    })}
-                                </div>
-                            </section>
-                        );
-                    })
-                )}
-            </div>
-
-            {/* ADD DIALOG */}
-            <AddToInventoryDialog
-                open={addDialogOpen}
-                onClose={() => setAddDialogOpen(false)}
-                onSave={addToInventory}
-            />
-
-            {/* EDIT DIALOG */}
-            <Dialog open={!!editItem} onOpenChange={(v) => !v && setEditItem(null)}>
-                <DialogContent className="sm:max-w-sm">
-                    <DialogHeader>
-                        <DialogTitle>Editar Estoque</DialogTitle>
-                    </DialogHeader>
-                    <div className="space-y-4 py-2">
-                        <p className="text-sm font-medium">{editItem?.master_product?.name}</p>
-                        <div className="grid grid-cols-3 gap-3">
-                            <div className="space-y-1">
-                                <Label className="text-xs">Quantidade</Label>
-                                <Input type="number" min="0" value={editQty} onChange={(e) => setEditQty(e.target.value)} className="h-9" />
-                            </div>
-                            <div className="space-y-1">
-                                <Label className="text-xs">Custo (R$)</Label>
-                                <MoneyInput value={editCost} onChange={setEditCost} className="h-9" />
-                            </div>
-                            <div className="space-y-1">
-                                <Label className="text-xs">Venda (R$)</Label>
-                                <MoneyInput value={editSale} onChange={setEditSale} className="h-9" />
-                            </div>
-                        </div>
-                        {editError && <p role="alert" className="text-sm text-destructive">{editError}</p>}
-                    </div>
-                    <DialogFooter>
-                        <Button variant="outline" onClick={() => setEditItem(null)}>Cancelar</Button>
-                        <Button onClick={handleEditSave}>Salvar</Button>
-                    </DialogFooter>
-                </DialogContent>
-            </Dialog>
-
+            {item && aberto?.acao === "ficha" && (
+                <StockItemDialog item={item} onClose={() => setAberto(null)} onAction={(acao) => setAberto({ id: item.id, acao })} />
+            )}
+            {item && aberto?.acao === "entrada" && <StockEntryDialog item={item} onClose={voltarParaFicha} />}
+            {item && aberto?.acao === "ajuste" && <StockAdjustDialog item={item} onClose={voltarParaFicha} />}
+            {item && aberto?.acao === "editar" && <StockEditDialog item={item} onClose={voltarParaFicha} />}
+            {item && aberto?.acao === "historico" && <StockHistorySheet item={item} onClose={voltarParaFicha} />}
             <ConfirmDeleteDialog
-                open={!!itemToDelete}
-                title="Excluir este item do estoque?"
-                description={itemToDelete ? `${itemToDelete.master_product?.name ?? "Produto"}, com ${itemToDelete.quantity} em estoque. O item some da lista e não dá para desfazer.` : ""}
-                onCancel={() => setItemToDelete(null)}
-                onConfirm={() => {
-                    if (itemToDelete) deleteInventoryItem(itemToDelete.id);
-                    setItemToDelete(null);
-                }}
+                open={!!item && aberto?.acao === "arquivar"}
+                title="Arquivar este produto?"
+                description={item
+                    ? `${item.product_name} some da lista e da venda${item.quantity > 0 ? `, mesmo com ${item.quantity} em estoque` : ""}. O histórico fica guardado, e uma nova entrada desse produto traz ele de volta.`
+                    : ""}
+                confirmLabel="Arquivar"
+                onCancel={voltarParaFicha}
+                onConfirm={() => item && arquivar(item)}
             />
         </div>
     );

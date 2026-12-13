@@ -2,6 +2,7 @@ import { useEffect, useMemo, useState } from "react";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
+import { Checkbox } from "@/components/ui/checkbox";
 import { Popover, PopoverContent, PopoverTrigger } from "@/components/ui/popover";
 import {
     Command,
@@ -23,13 +24,14 @@ import type { BulkInventoryItem } from "@/hooks/useBulkInventory";
 interface Props {
     initialItems: BulkInventoryItem[];
     onCancel: () => void;
-    onConfirm: (items: BulkInventoryItem[]) => Promise<void>;
+    /** O segundo valor diz se a compra entra como gasto no caixa. */
+    onConfirm: (items: BulkInventoryItem[], registrarDespesa: boolean) => Promise<void>;
     isCommitting: boolean;
 }
 
 /**
  * Calcula cost_price a partir de sale_price e comissao%.
- * Mesma logica do AddToInventoryDialog: custo = venda - (venda * comissao/100).
+ * Custo = venda - (venda * comissao/100).
  */
 function calcCost(salePrice: number, commissionPct: number): number {
     if (salePrice <= 0 || commissionPct <= 0) return 0;
@@ -44,8 +46,9 @@ export function BulkInventoryReview({ initialItems, onCancel, onConfirm, isCommi
     // Defaults globais aplicados em massa
     const [defaultSalePrice, setDefaultSalePrice] = useState("");
     const [defaultCommission, setDefaultCommission] = useState("30");
+    const [registrarDespesa, setRegistrarDespesa] = useState(false);
 
-    // Le comissao padrao do localStorage (mesma fonte do AddToInventoryDialog)
+    // Le comissao padrao do localStorage
     useEffect(() => {
         try {
             const settingsRaw = Object.keys(localStorage).find((k) => k.startsWith("vora_settings_"));
@@ -115,6 +118,7 @@ export function BulkInventoryReview({ initialItems, onCancel, onConfirm, isCommi
             else if (!it.product_name?.trim()) errors[i] = "Nome do produto obrigatorio";
             else if (!it.quantity || it.quantity <= 0) errors[i] = "Quantidade invalida";
             else if (!it.sale_price || it.sale_price <= 0) errors[i] = "Preco invalido";
+            else if (it.expiration_date && !/^(0[1-9]|1[0-2])\/\d{4}$/.test(it.expiration_date)) errors[i] = "Validade no formato MM/AAAA";
         });
         return errors;
     }, [items]);
@@ -126,8 +130,10 @@ export function BulkInventoryReview({ initialItems, onCancel, onConfirm, isCommi
             toast({ title: "Existem linhas com erro", description: "Corrija antes de confirmar", variant: "destructive" });
             return;
         }
-        await onConfirm(items);
+        await onConfirm(items, registrarDespesa);
     };
+
+    const totalDaCompra = items.reduce((soma, it) => soma + (it.quantity || 0) * (it.cost_price || 0), 0);
 
     return (
         <div className="space-y-4">
@@ -314,6 +320,17 @@ export function BulkInventoryReview({ initialItems, onCancel, onConfirm, isCommi
                     </div>
                 )}
             </div>
+
+            {/* A compra em lote só vira gasto no caixa se ela pedir */}
+            <label className="flex items-start gap-2.5 rounded-lg border p-3 cursor-pointer">
+                <Checkbox checked={registrarDespesa} onCheckedChange={(v) => setRegistrarDespesa(v === true)} className="mt-0.5" />
+                <span className="text-sm">
+                    Lançar essa compra no caixa como gasto
+                    <span className="block text-xs text-muted-foreground">
+                        Total da compra pelo custo: {formatBRL(totalDaCompra)}. Entra no caixa de hoje, um gasto por produto.
+                    </span>
+                </span>
+            </label>
 
             {/* Footer */}
             <div className="flex justify-end gap-2 pt-2 border-t">

@@ -47,8 +47,8 @@ const EntradaPorFoto = () => {
         setPhase("reviewing");
     };
 
-    const handleConfirm = async (toCommit: BulkInventoryItem[]) => {
-        const count = await commitBulk(toCommit);
+    const handleConfirm = async (toCommit: BulkInventoryItem[], registrarDespesa: boolean) => {
+        const count = await commitBulk(toCommit, registrarDespesa);
         if (count > 0) {
             navigate("/stock");
         }

@@ -25,7 +25,7 @@ import {
     ShoppingCart,
 } from "lucide-react";
 import { formatBRL } from "@/lib/financial-utils";
-import { useInventory, type InventoryWithProduct } from "@/hooks/useInventory";
+import { useInventory, type ItemDeEstoque } from "@/hooks/useInventory";
 import { ClientPicker } from "@/components/shared/ClientPicker";
 import { Textarea } from "@/components/ui/textarea";
 import { useSaleActions } from "@/hooks/useSales";
@@ -78,8 +78,8 @@ export function SaleFormSheet({ open, onClose }: Props) {
     // Cart
     const [cartItems, setCartItems] = useState<CartItem[]>([]);
     const [productQuery, setProductQuery] = useState("");
-    const { inventory, error: inventoryError, fetchInventory } = useInventory();
-    const availableInventory = inventory.filter(i => i.quantity > 0);
+    const { inventory, error: inventoryError, refetch: refetchInventory } = useInventory();
+    const availableInventory = inventory.filter(i => i.quantity > 0 && !i.archived_at);
 
     // Payment
     const [paymentMethod, setPaymentMethod] = useState("dinheiro");
@@ -112,14 +112,12 @@ export function SaleFormSheet({ open, onClose }: Props) {
             setFirstInstallmentDate("");
             setInstallments([]);
             setFormError(null);
-            // O estoque pode ter mudado desde a última venda: busca de novo ao abrir
-            fetchInventory();
         }
     }, [open]);
 
     // Filtered inventory for product search
     const filteredInventory = productQuery.length >= 2
-        ? availableInventory.filter(i => i.master_product?.name.toLowerCase().includes(productQuery.toLowerCase()))
+        ? availableInventory.filter(i => i.product_name.toLowerCase().includes(productQuery.toLowerCase()))
         : [];
 
     // Totals
@@ -158,13 +156,13 @@ export function SaleFormSheet({ open, onClose }: Props) {
     const installmentsMatch = paymentMethod !== "fiado" || Math.abs(installmentsTotal - total) < 0.02;
 
     // Cart actions
-    const addCartItem = (invItem?: InventoryWithProduct) => {
+    const addCartItem = (invItem?: ItemDeEstoque) => {
         setCartItems((prev) => [
             ...prev,
             {
                 id: String(++itemIdCounter),
                 inventory_id: invItem?.id ?? null,
-                name: invItem?.master_product?.name ?? "",
+                name: invItem?.product_name ?? "",
                 quantity: 1,
                 unit_price: invItem?.sale_price ?? 0,
                 max_qty: invItem?.quantity ?? 999,
@@ -254,7 +252,7 @@ export function SaleFormSheet({ open, onClose }: Props) {
                             {/* ==================== CARRINHO ==================== */}
                             <section className="space-y-3">
                                 <Label className="text-sm font-bold">Produtos</Label>
-                                {inventoryError && <LoadError what="o estoque" message={inventoryError} onRetry={fetchInventory} />}
+                                {inventoryError && <LoadError what="o estoque" message={inventoryError} onRetry={refetchInventory} />}
 
                                 {cartItems.map((item) => (
                                     <div key={item.id} className="flex gap-2 items-start bg-muted/30 p-3 rounded-lg">
@@ -316,9 +314,9 @@ export function SaleFormSheet({ open, onClose }: Props) {
                                                     onClick={() => addCartItem(inv)}
                                                 >
                                                     <div className="min-w-0">
-                                                        <span className="font-medium block truncate">{inv.master_product?.name}</span>
+                                                        <span className="font-medium block truncate">{inv.product_name}</span>
                                                         <span className="text-[10px] text-muted-foreground">
-                                                            {inv.master_product?.brand?.name}
+                                                            {inv.brand_name}
                                                         </span>
                                                     </div>
                                                     <div className="text-right shrink-0">

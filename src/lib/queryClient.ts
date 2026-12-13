@@ -21,11 +21,16 @@ export function limparDadosDaConta() {
 }
 
 /**
- * Venda, recebimento, adiamento e cancelamento mexem em vários números de uma vez
- * (lista de vendas, cobranças, saldo e ficha da cliente): tudo é buscado de novo.
+ * Venda, recebimento, adiamento, cancelamento, entrada e ajuste de estoque mexem em
+ * vários números de uma vez (vendas, cobranças, saldo e ficha da cliente, estoque,
+ * lançamentos e caixa do dia): tudo é buscado de novo.
  */
 export function invalidarDinheiro() {
-  for (const chave of ["vendas", "cobrancas", "parcela-historico", "clientes", "cliente-historico"]) {
+  const chaves = [
+    "vendas", "cobrancas", "parcela-historico", "clientes", "cliente-historico",
+    "estoque", "estoque-historico", "produtos-da-marca", "lancamentos", "caixa-do-dia",
+  ];
+  for (const chave of chaves) {
     queryClient.invalidateQueries({ queryKey: [chave] });
   }
 }

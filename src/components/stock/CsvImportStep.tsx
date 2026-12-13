@@ -32,7 +32,7 @@ const csvRowSchema = z.object({
         (val) => typeof val === "string" && val ? parseFloat(val.replace(",", ".")) : val,
         z.number().min(0).max(100).default(30)
     ),
-    validade_mm_aaaa: z.string().regex(/^\d{2}\/\d{4}$/, "Validade no formato MM/AAAA").optional().or(z.literal("")),
+    validade_mm_aaaa: z.string().regex(/^(0[1-9]|1[0-2])\/\d{4}$/, "Validade no formato MM/AAAA").optional().or(z.literal("")),
 });
 
 function downloadTemplate() {

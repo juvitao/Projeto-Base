@@ -1,186 +1,258 @@
-import { useState, useEffect, useCallback } from "react";
+import { useMutation, useQuery } from "@tanstack/react-query";
 import { supabase } from "@/integrations/supabase/client";
 import { useAuth } from "@/contexts/AuthContext";
-import { useToast } from "@/hooks/use-toast";
 import { traduzErro } from "@/lib/errors";
+import { invalidarDinheiro, queryClient } from "@/lib/queryClient";
+import { ultimoDiaDoMes } from "@/lib/dateUtils";
+import type { StockAdjustData, StockEditData, StockEntryData } from "@/lib/schemas/stockEntry";
 import type { Database } from "@/integrations/supabase/types";
 
 type Brand = Database["public"]["Tables"]["master_brands"]["Row"];
-type MasterProduct = Database["public"]["Tables"]["master_products"]["Row"];
-type InventoryItem = Database["public"]["Tables"]["vora_inventory"]["Row"];
 
-export interface InventoryWithProduct extends InventoryItem {
-    master_product?: MasterProduct & { brand?: Brand };
+/** Item como a vora_inventory_view entrega: nome, marca, aviso de pouco estoque e de validade já calculados no banco. */
+export interface ItemDeEstoque {
+    id: string;
+    master_product_id: string;
+    product_name: string;
+    category: string | null;
+    brand_id: string | null;
+    brand_name: string | null;
+    quantity: number;
+    min_quantity: number;
+    cost_price: number;
+    sale_price: number;
+    expires_on: string | null;
+    archived_at: string | null;
+    is_low_stock: boolean;
+    expiry_status: "ok" | "vence_em_30_dias" | "vencido";
 }
+
+export interface MovimentoDeEstoque {
+    id: string;
+    kind: "entrada" | "saida_venda" | "estorno_venda" | "ajuste";
+    quantity_delta: number;
+    unit_cost: number;
+    reason: string | null;
+    created_at: string;
+}
+
+/** Catálogo comum mais o que é da própria conta: o que a entrada de estoque aceita. */
+const catalogoVisivel = (uid: string) => `user_id.is.null,user_id.eq.${uid}`;
 
 // ─── Marcas ───
 export function useBrands() {
-    const [brands, setBrands] = useState<Brand[]>([]);
-    const [isLoading, setIsLoading] = useState(true);
-    const [error, setError] = useState<string | null>(null);
-
-    const fetchBrands = useCallback(async () => {
-        setIsLoading(true);
-        const { data, error: erro } = await supabase.from("master_brands").select("*").order("name");
-        setError(erro ? traduzErro(erro) : null);
-        setBrands(data ?? []);
-        setIsLoading(false);
-    }, []);
-
-    useEffect(() => { fetchBrands(); }, [fetchBrands]);
+    const { user } = useAuth();
+    const consulta = useQuery({
+        queryKey: ["marcas", user?.id],
+        enabled: !!user,
+        queryFn: async (): Promise<Brand[]> => {
+            const { data, error } = await supabase
+                .from("master_brands")
+                .select("*")
+                .or(catalogoVisivel(user!.id))
+                .order("name");
+            if (error) throw error;
+            return data;
+        },
+    });
 
     const createBrand = async (name: string) => {
-        const { data, error: erro } = await supabase
+        const { data, error } = await supabase
             .from("master_brands")
             .insert({ name, is_custom: true })
             .select()
             .single();
-        if (erro) throw erro;
-        await fetchBrands();
+        if (error) throw error;
+        await queryClient.invalidateQueries({ queryKey: ["marcas"] });
         return data;
     };
 
-    return { brands, isLoading, error, fetchBrands, createBrand };
+    return {
+        brands: consulta.data ?? [],
+        error: consulta.error ? traduzErro(consulta.error) : null,
+        fetchBrands: () => { consulta.refetch(); },
+        createBrand,
+    };
 }
 
-/** Cadastra um produto particular no catálogo, dentro de uma marca. */
-export async function createMasterProduct(brandId: string, name: string, category?: string, suggestedPrice?: number) {
-    const { data, error } = await supabase
-        .from("master_products")
-        .insert({
-            brand_id: brandId,
-            name,
-            category: category || null,
-            suggested_price: suggestedPrice || null,
-            is_custom: true,
-        })
-        .select()
-        .single();
-    if (error) throw error;
-    return data;
+/** Produtos de uma marca, para sugerir o nome na entrada e não cadastrar o mesmo produto duas vezes. */
+export function useBrandProducts(brandId: string) {
+    const { user } = useAuth();
+    const consulta = useQuery({
+        queryKey: ["produtos-da-marca", user?.id, brandId],
+        enabled: !!user && !!brandId,
+        queryFn: async () => {
+            const { data, error } = await supabase
+                .from("master_products")
+                .select("id, name, category")
+                .eq("brand_id", brandId)
+                .or(catalogoVisivel(user!.id))
+                .order("name");
+            if (error) throw error;
+            return data;
+        },
+    });
+    return { products: consulta.data ?? [], error: consulta.error ? traduzErro(consulta.error) : null };
 }
 
-// ─── Estoque (produto e marca buscados em lote, sem uma consulta por item) ───
+// ─── Estoque ───
+/** Estoque da conta logada, com os arquivados (quem consome filtra por archived_at). */
 export function useInventory() {
     const { user } = useAuth();
-    const { toast } = useToast();
-    const [inventory, setInventory] = useState<InventoryWithProduct[]>([]);
-    const [isLoading, setIsLoading] = useState(true);
-    const [error, setError] = useState<string | null>(null);
+    const consulta = useQuery({
+        queryKey: ["estoque", user?.id],
+        enabled: !!user,
+        queryFn: async (): Promise<ItemDeEstoque[]> => {
+            const { data, error } = await supabase
+                .from("vora_inventory_view")
+                .select("id, master_product_id, product_name, category, brand_id, brand_name, quantity, min_quantity, cost_price, sale_price, expires_on, archived_at, is_low_stock, expiry_status")
+                .order("product_name");
+            if (error) throw error;
+            return data.map((i) => ({
+                id: i.id ?? "",
+                master_product_id: i.master_product_id ?? "",
+                product_name: i.product_name ?? "Produto",
+                category: i.category,
+                brand_id: i.brand_id,
+                brand_name: i.brand_name,
+                quantity: i.quantity ?? 0,
+                min_quantity: i.min_quantity ?? 0,
+                cost_price: Number(i.cost_price ?? 0),
+                sale_price: Number(i.sale_price ?? 0),
+                expires_on: i.expires_on,
+                archived_at: i.archived_at,
+                is_low_stock: i.is_low_stock ?? false,
+                expiry_status: (i.expiry_status ?? "ok") as ItemDeEstoque["expiry_status"],
+            }));
+        },
+    });
+    return {
+        inventory: consulta.data ?? [],
+        isLoading: consulta.isLoading,
+        error: consulta.error ? traduzErro(consulta.error) : null,
+        refetch: () => { consulta.refetch(); },
+    };
+}
 
-    const fetchInventory = useCallback(async () => {
-        if (!user) return;
-        setIsLoading(true);
-        try {
-            // 1) Itens do estoque
-            const { data: invData, error: erroEstoque } = await supabase
-                .from("vora_inventory")
-                .select("*")
-                .eq("user_id", user.id)
+/** Movimentações de um item: entrada, venda, venda desfeita e ajuste, da mais nova para a mais antiga. */
+export function useStockHistory(inventoryId: string) {
+    const { user } = useAuth();
+    const consulta = useQuery({
+        queryKey: ["estoque-historico", user?.id, inventoryId],
+        enabled: !!user && !!inventoryId,
+        queryFn: async (): Promise<MovimentoDeEstoque[]> => {
+            const { data, error } = await supabase
+                .from("vora_inventory_movements")
+                .select("id, kind, quantity_delta, unit_cost, reason, created_at")
+                .eq("inventory_id", inventoryId)
                 .order("created_at", { ascending: false });
-            if (erroEstoque) throw erroEstoque;
+            if (error) throw error;
+            return data.map((m) => ({ ...m, kind: m.kind as MovimentoDeEstoque["kind"], unit_cost: Number(m.unit_cost) }));
+        },
+    });
+    return {
+        movements: consulta.data ?? [],
+        isLoading: consulta.isLoading,
+        error: consulta.error ? traduzErro(consulta.error) : null,
+        refetch: () => { consulta.refetch(); },
+    };
+}
 
-            const items = invData ?? [];
-            if (items.length === 0) {
-                setInventory([]);
-                setError(null);
-                return;
-            }
+/** Acha o produto pelo nome dentro da marca (sem olhar maiúscula) ou cadastra um particular. */
+async function garantirProduto(uid: string, dados: StockEntryData): Promise<string> {
+    if ("master_product_id" in dados) return dados.master_product_id;
 
-            // 2) Produtos citados, em uma consulta só
-            const productIds = [...new Set(items.map(i => i.master_product_id))];
-            const { data: productsData, error: erroProdutos } = await supabase
-                .from("master_products")
-                .select("*")
-                .in("id", productIds);
-            if (erroProdutos) throw erroProdutos;
-            const productsMap = new Map((productsData ?? []).map(p => [p.id, p]));
+    const { data: existentes, error } = await supabase
+        .from("master_products")
+        .select("id, name")
+        .eq("brand_id", dados.brand_id)
+        .or(catalogoVisivel(uid));
+    if (error) throw error;
+    const igual = existentes.find((p) => p.name.trim().toLowerCase() === dados.product_name.toLowerCase());
+    if (igual) return igual.id;
 
-            // 3) Marcas citadas, em uma consulta só
-            const brandIds = [...new Set((productsData ?? []).map(p => p.brand_id).filter((id): id is string => id !== null))];
-            let brandsData: Brand[] = [];
-            if (brandIds.length > 0) {
-                const { data, error: erroMarcas } = await supabase.from("master_brands").select("*").in("id", brandIds);
-                if (erroMarcas) throw erroMarcas;
-                brandsData = data ?? [];
-            }
-            const brandsMap = new Map(brandsData.map(b => [b.id, b]));
+    const { data: novo, error: erroNovo } = await supabase
+        .from("master_products")
+        .insert({
+            brand_id: dados.brand_id,
+            name: dados.product_name,
+            category: dados.category || null,
+            suggested_price: dados.sale_price,
+            is_custom: true,
+        })
+        .select("id")
+        .single();
+    if (erroNovo) throw erroNovo;
+    return novo.id;
+}
 
-            // 4) Junta item, produto e marca
-            const enriched: InventoryWithProduct[] = items.map(item => {
-                const product = productsMap.get(item.master_product_id);
-                const brand = product?.brand_id ? brandsMap.get(product.brand_id) : undefined;
-                return {
-                    ...item,
-                    master_product: product ? { ...product, brand: brand ?? undefined } : undefined,
-                };
+/**
+ * Escritas do estoque. Quantidade só muda pelas RPCs (entrada e ajuste), que gravam a
+ * movimentação; preço, mínimo, validade e arquivamento são update direto, liberado pelo banco.
+ */
+export function useInventoryActions() {
+    const { user } = useAuth();
+    const aoTerminar = { onSuccess: invalidarDinheiro };
+
+    const registerStockEntry = useMutation({
+        ...aoTerminar,
+        mutationFn: async (dados: StockEntryData) => {
+            if (!user) throw new Error("Sessão expirada. Entre de novo.");
+            const produtoId = await garantirProduto(user.id, dados);
+            const { error } = await supabase.rpc("vora_entrada_estoque", {
+                p_master_product_id: produtoId,
+                p_quantity: dados.quantity,
+                p_unit_cost: dados.unit_cost,
+                p_sale_price: dados.sale_price,
+                p_expires_on: dados.expires_month ? ultimoDiaDoMes(dados.expires_month) : undefined,
+                p_min_quantity: dados.min_quantity ?? undefined,
+                p_registrar_despesa: dados.registrar_despesa,
+                p_payment_method: dados.registrar_despesa ? dados.payment_method ?? undefined : undefined,
+                p_entry_date: dados.entry_date,
             });
+            if (error) throw error;
+        },
+    });
 
-            setInventory(enriched);
-            setError(null);
-        } catch (err) {
-            setError(traduzErro(err));
-        } finally {
-            setIsLoading(false);
-        }
-    }, [user]);
+    const adjustStock = useMutation({
+        ...aoTerminar,
+        mutationFn: async ({ inventoryId, dados }: { inventoryId: string; dados: StockAdjustData }) => {
+            const { error } = await supabase.rpc("vora_ajustar_estoque", {
+                p_inventory_id: inventoryId,
+                p_new_quantity: dados.new_quantity,
+                p_reason: dados.reason,
+            });
+            if (error) throw error;
+        },
+    });
 
-    useEffect(() => { fetchInventory(); }, [fetchInventory]);
-
-    const addToInventory = async (masterProductId: string, quantity: number, costPrice: number, salePrice: number, expirationDate?: string | null) => {
-        if (!user) return;
-        try {
-            // Se o produto já está no estoque, soma a quantidade
-            const existing = inventory.find(i => i.master_product_id === masterProductId);
-            if (existing) {
-                const { error: erro } = await supabase
-                    .from("vora_inventory")
-                    .update({
-                        quantity: existing.quantity + quantity,
-                        cost_price: costPrice,
-                        sale_price: salePrice,
-                        expiration_date: expirationDate || existing.expiration_date,
-                        updated_at: new Date().toISOString(),
-                    })
-                    .eq("id", existing.id);
-                if (erro) throw erro;
-            } else {
-                const { error: erro } = await supabase
-                    .from("vora_inventory")
-                    .insert({ user_id: user.id, master_product_id: masterProductId, quantity, cost_price: costPrice, sale_price: salePrice, expiration_date: expirationDate || null });
-                if (erro) throw erro;
-            }
-            toast({ title: "Estoque atualizado!" });
-            fetchInventory();
-        } catch (err) {
-            toast({ title: "Não foi possível atualizar o estoque", description: traduzErro(err), variant: "destructive" });
-        }
-    };
-
-    const updateInventory = async (id: string, data: { quantity?: number; cost_price?: number; sale_price?: number }) => {
-        try {
-            const { error: erro } = await supabase
+    const updateItem = useMutation({
+        ...aoTerminar,
+        mutationFn: async ({ inventoryId, dados }: { inventoryId: string; dados: StockEditData }) => {
+            const { error } = await supabase
                 .from("vora_inventory")
-                .update({ ...data, updated_at: new Date().toISOString() })
-                .eq("id", id);
-            if (erro) throw erro;
-            toast({ title: "Estoque atualizado!" });
-            fetchInventory();
-        } catch (err) {
-            toast({ title: "Não foi possível atualizar o estoque", description: traduzErro(err), variant: "destructive" });
-        }
-    };
+                .update({
+                    cost_price: dados.cost_price,
+                    sale_price: dados.sale_price,
+                    min_quantity: dados.min_quantity,
+                    expires_on: dados.expires_on,
+                    updated_at: new Date().toISOString(),
+                })
+                .eq("id", inventoryId);
+            if (error) throw error;
+        },
+    });
 
-    const deleteInventoryItem = async (id: string) => {
-        try {
-            const { error: erro } = await supabase.from("vora_inventory").delete().eq("id", id);
-            if (erro) throw erro;
-            toast({ title: "Item removido!" });
-            fetchInventory();
-        } catch (err) {
-            toast({ title: "Não foi possível remover o item", description: traduzErro(err), variant: "destructive" });
-        }
-    };
+    const archiveItem = useMutation({
+        ...aoTerminar,
+        mutationFn: async (inventoryId: string) => {
+            const { error } = await supabase
+                .from("vora_inventory")
+                .update({ archived_at: new Date().toISOString() })
+                .eq("id", inventoryId);
+            if (error) throw error;
+        },
+    });
 
-    return { inventory, isLoading, error, fetchInventory, addToInventory, updateInventory, deleteInventoryItem };
+    return { registerStockEntry, adjustStock, updateItem, archiveItem };
 }

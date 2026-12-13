@@ -1,102 +1,67 @@
-import { useState, useEffect, useCallback } from "react";
+import { useQuery } from "@tanstack/react-query";
 import { supabase } from "@/integrations/supabase/client";
 import { useAuth } from "@/contexts/AuthContext";
 import { useToast } from "@/hooks/use-toast";
 import { traduzErro } from "@/lib/errors";
+import { invalidarDinheiro } from "@/lib/queryClient";
 import { calculateNetAmount } from "@/lib/financial-utils";
+import type { EntryFormData } from "@/lib/schemas/entry";
 import type { Database } from "@/integrations/supabase/types";
 
-type FinancialEntry = Database["public"]["Tables"]["vora_financial_entries"]["Row"];
-type InsertEntry = Database["public"]["Tables"]["vora_financial_entries"]["Insert"];
-type UpdateEntry = Database["public"]["Tables"]["vora_financial_entries"]["Update"];
+export type FinancialEntry = Database["public"]["Tables"]["vora_financial_entries"]["Row"];
 
-interface UseFinancialEntriesOptions {
-    typeFilter?: "income" | "expense";
-}
-
-export function useFinancialEntries(options?: UseFinancialEntriesOptions) {
+/**
+ * Lançamentos do caixa da conta logada (entradas e gastos, manuais e os que o sistema grava).
+ * Um cache só para a tela inteira: anotar, editar ou apagar atualiza tabelas e caixa do dia juntos.
+ */
+export function useFinancialEntries() {
     const { user } = useAuth();
     const { toast } = useToast();
-    const [entries, setEntries] = useState<FinancialEntry[]>([]);
-    const [isLoading, setIsLoading] = useState(true);
-    const [error, setError] = useState<string | null>(null);
-
-    const fetchEntries = useCallback(async () => {
-        if (!user) return;
-        setIsLoading(true);
-        try {
-            let query = supabase
+    const consulta = useQuery({
+        queryKey: ["lancamentos", user?.id],
+        enabled: !!user,
+        queryFn: async (): Promise<FinancialEntry[]> => {
+            const { data, error } = await supabase
                 .from("vora_financial_entries")
                 .select("*")
-                .eq("user_id", user.id)
-                .order("entry_date", { ascending: false });
-
-            if (options?.typeFilter) {
-                query = query.eq("type", options.typeFilter);
-            }
-
-            const { data, error } = await query;
+                .order("entry_date", { ascending: false })
+                .order("created_at", { ascending: false });
             if (error) throw error;
-            setEntries(data ?? []);
-            setError(null);
-        } catch (err) {
-            setError(traduzErro(err));
-        } finally {
-            setIsLoading(false);
-        }
-    }, [user, options?.typeFilter]);
+            return data;
+        },
+    });
 
-    useEffect(() => {
-        fetchEntries();
-    }, [fetchEntries]);
-
-    const createEntry = async (data: Omit<InsertEntry, "user_id">) => {
+    /** Grava um lançamento manual novo ou, com id, altera um que já existe. */
+    const saveEntry = async (data: EntryFormData, id?: string) => {
         if (!user) return;
-        try {
-            const net = calculateNetAmount(data.amount, data.card_fee_percent ?? 0);
-            const { error } = await supabase.from("vora_financial_entries").insert({
-                ...data,
-                user_id: user.id,
-                net_amount: net,
-            });
-            if (error) throw error;
-            toast({ title: "Lançamento registrado!" });
-            fetchEntries();
-        } catch (err) {
-            toast({ title: "O lançamento não foi registrado", description: traduzErro(err), variant: "destructive" });
+        const valores = { ...data, net_amount: calculateNetAmount(data.amount, data.card_fee_percent) };
+        const { error } = id
+            ? await supabase.from("vora_financial_entries").update({ ...valores, updated_at: new Date().toISOString() }).eq("id", id)
+            : await supabase.from("vora_financial_entries").insert({ ...valores, user_id: user.id });
+        if (error) {
+            toast({ title: id ? "O lançamento não foi atualizado" : "O lançamento não foi registrado", description: traduzErro(error), variant: "destructive" });
+            return;
         }
-    };
-
-    const updateEntry = async (id: string, data: UpdateEntry) => {
-        try {
-            const net = data.amount != null
-                ? calculateNetAmount(data.amount, data.card_fee_percent ?? 0)
-                : undefined;
-            const { error } = await supabase
-                .from("vora_financial_entries")
-                .update({ ...data, net_amount: net, updated_at: new Date().toISOString() })
-                .eq("id", id);
-            if (error) throw error;
-            toast({ title: "Lançamento atualizado!" });
-            fetchEntries();
-        } catch (err) {
-            toast({ title: "O lançamento não foi atualizado", description: traduzErro(err), variant: "destructive" });
-        }
+        toast({ title: id ? "Lançamento atualizado" : "Lançamento registrado" });
+        invalidarDinheiro();
     };
 
     const deleteEntry = async (id: string) => {
-        try {
-            const { error } = await supabase
-                .from("vora_financial_entries")
-                .delete()
-                .eq("id", id);
-            if (error) throw error;
-            toast({ title: "Lançamento excluído!" });
-            fetchEntries();
-        } catch (err) {
-            toast({ title: "O lançamento não foi excluído", description: traduzErro(err), variant: "destructive" });
+        const { error } = await supabase.from("vora_financial_entries").delete().eq("id", id);
+        if (error) {
+            toast({ title: "O lançamento não foi excluído", description: traduzErro(error), variant: "destructive" });
+            return;
         }
+        toast({ title: "Lançamento excluído" });
+        invalidarDinheiro();
     };
 
-    return { entries, isLoading, error, fetchEntries, createEntry, updateEntry, deleteEntry };
+    return {
+        entries: consulta.data ?? [],
+        isLoading: consulta.isLoading,
+        error: consulta.error ? traduzErro(consulta.error) : null,
+        refetch: () => { consulta.refetch(); },
+        saveEntry,
+        deleteEntry,
+    };
 }

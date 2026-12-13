@@ -87,7 +87,7 @@ export function useDashboardData(): DashboardData {
             const [salesRes, clientsRes, inventoryRes, entriesRes, receivablesRes] = await Promise.all([
                 supabase.from("vora_sales").select("*, vora_clients(name, phone)").eq("user_id", user.id).eq("status", "active").order("sale_date", { ascending: false }),
                 supabase.from("vora_clients").select("*").eq("user_id", user.id),
-                supabase.from("vora_inventory").select("quantity, sale_price, cost_price").eq("user_id", user.id),
+                supabase.from("vora_inventory_view").select("quantity, sale_price, cost_price, is_low_stock").is("archived_at", null),
                 supabase.from("vora_financial_entries").select("*").eq("user_id", user.id),
                 supabase.from("vora_receivables_view").select("status, is_overdue, balance"),
             ]);
@@ -153,7 +153,7 @@ export function useDashboardData(): DashboardData {
         // Inventory
         const totalStockValue = rawInventory.reduce((s, i) => s + i.quantity * i.sale_price, 0);
         const totalCostValue = rawInventory.reduce((s, i) => s + i.quantity * i.cost_price, 0);
-        const lowStockCount = rawInventory.filter(i => i.quantity > 0 && i.quantity <= 3).length;
+        const lowStockCount = rawInventory.filter(i => i.quantity > 0 && i.is_low_stock).length;
         const outOfStockCount = rawInventory.filter(i => i.quantity === 0).length;
 
         // Financial

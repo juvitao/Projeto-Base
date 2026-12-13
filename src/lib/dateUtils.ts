@@ -77,3 +77,9 @@ export function diffDays(from: string, to: string): number {
     };
     return Math.round(emDias(to) - emDias(from));
 }
+
+/** Último dia de um mês "AAAA-MM", como data pura. Validade de cosmético vale até o fim do mês impresso. */
+export function ultimoDiaDoMes(mes: string): string {
+    const [ano, numero] = mes.split("-").map(Number);
+    return new Date(Date.UTC(ano, numero, 0)).toISOString().slice(0, 10);
+}

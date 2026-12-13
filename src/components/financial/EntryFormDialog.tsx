@@ -102,7 +102,7 @@ export function EntryFormDialog({ open, onClose, onSave, type, editData }: Props
             <DialogContent className="sm:max-w-md">
                 <DialogHeader>
                     <DialogTitle>
-                        {editData ? "Editar" : "Nova"} {type === "income" ? "Receita" : "Despesa"}
+                        {editData ? "Editar" : "Anotar"} {type === "income" ? "entrada" : "gasto"}
                     </DialogTitle>
                 </DialogHeader>
 

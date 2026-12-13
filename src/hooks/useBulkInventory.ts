@@ -3,6 +3,7 @@ import { supabase } from "@/integrations/supabase/client";
 import { useAuth } from "@/contexts/AuthContext";
 import { useToast } from "@/hooks/use-toast";
 import { traduzErro } from "@/lib/errors";
+import { invalidarDinheiro } from "@/lib/queryClient";
 
 /**
  * Linha de revisao apresentada ao usuario antes do commit.
@@ -39,7 +40,7 @@ export function useBulkInventory() {
     const [isAnalyzing, setIsAnalyzing] = useState(false);
 
     /** Chama o RPC que insere/atualiza tudo em uma transacao. */
-    const commitBulk = useCallback(async (items: BulkInventoryItem[]): Promise<number> => {
+    const commitBulk = useCallback(async (items: BulkInventoryItem[], registrarDespesa: boolean): Promise<number> => {
         if (items.length === 0) {
             toast({ title: "Nenhum item para adicionar", variant: "destructive" });
             return 0;
@@ -49,8 +50,10 @@ export function useBulkInventory() {
             const payload = toServerPayload(items);
             const { data, error } = await supabase.rpc("bulk_add_to_inventory", {
                 p_items: payload,
+                p_registrar_despesa: registrarDespesa,
             });
             if (error) throw error;
+            invalidarDinheiro();
             const count = data ?? items.length;
             toast({ title: `${count} produto(s) adicionado(s) ao estoque!` });
             return count;
