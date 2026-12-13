@@ -6,6 +6,7 @@ import { Mail, Lock, Loader2 } from "lucide-react";
 import { useNavigate, Link } from "react-router-dom";
 import { supabase } from "@/integrations/supabase/client";
 import { useToast } from "@/hooks/use-toast";
+import { traduzErro } from "@/lib/errors";
 import { VoraLogo } from "@/components/VoraLogo";
 
 const Login = () => {
@@ -36,10 +37,10 @@ const Login = () => {
       if (error) throw error;
       toast({ title: "Login realizado!" });
       navigate("/");
-    } catch (error: any) {
+    } catch (error) {
       toast({
-        title: "Erro",
-        description: error.message || "Erro ao autenticar",
+        title: "Não foi possível entrar",
+        description: traduzErro(error),
         variant: "destructive"
       });
     } finally {

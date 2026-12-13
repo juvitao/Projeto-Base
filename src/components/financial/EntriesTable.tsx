@@ -9,9 +9,11 @@ import {
 } from "@/components/ui/table";
 import { Button } from "@/components/ui/button";
 import { Edit2, Trash2, Loader2 } from "lucide-react";
+import { ConfirmDeleteDialog } from "@/components/shared/ConfirmDeleteDialog";
+import { LoadError } from "@/components/shared/LoadError";
+import { formatDateBR } from "@/lib/dateUtils";
 import {
     formatBRL,
-    formatDateBR,
     getCategoryLabel,
     getPaymentLabel,
 } from "@/lib/financial-utils";
@@ -22,6 +24,8 @@ type FinancialEntry = Database["public"]["Tables"]["vora_financial_entries"]["Ro
 interface Props {
     entries: FinancialEntry[];
     isLoading: boolean;
+    error: string | null;
+    onRetry: () => void;
     type: "income" | "expense";
     onEdit: (entry: FinancialEntry) => void;
     onDelete: (id: string) => void;
@@ -29,8 +33,9 @@ interface Props {
 
 const PAGE_SIZE = 10;
 
-export function EntriesTable({ entries, isLoading, type, onEdit, onDelete }: Props) {
+export function EntriesTable({ entries, isLoading, error, onRetry, type, onEdit, onDelete }: Props) {
     const [page, setPage] = useState(0);
+    const [toDelete, setToDelete] = useState<FinancialEntry | null>(null);
     const totalPages = Math.ceil(entries.length / PAGE_SIZE);
     const paginated = entries.slice(page * PAGE_SIZE, (page + 1) * PAGE_SIZE);
 
@@ -40,6 +45,10 @@ export function EntriesTable({ entries, isLoading, type, onEdit, onDelete }: Pro
                 <Loader2 className="h-6 w-6 animate-spin text-muted-foreground" />
             </div>
         );
+    }
+
+    if (error) {
+        return <LoadError what="os lançamentos" message={error} onRetry={onRetry} />;
     }
 
     if (entries.length === 0) {
@@ -75,7 +84,7 @@ export function EntriesTable({ entries, isLoading, type, onEdit, onDelete }: Pro
                                     {getCategoryLabel(entry.category)}
                                 </TableCell>
                                 <TableCell className="hidden sm:table-cell text-xs text-muted-foreground max-w-[180px] truncate">
-                                    {entry.description || "—"}
+                                    {entry.description || "Sem descrição"}
                                 </TableCell>
                                 {type === "income" && (
                                     <TableCell className="hidden sm:table-cell text-xs">
@@ -95,10 +104,10 @@ export function EntriesTable({ entries, isLoading, type, onEdit, onDelete }: Pro
                                 )}
                                 <TableCell>
                                     <div className="flex gap-1 justify-end">
-                                        <Button variant="ghost" size="icon" className="h-7 w-7" onClick={() => onEdit(entry)}>
+                                        <Button variant="ghost" size="icon" className="h-7 w-7 active:scale-90 transition-transform" title="Editar" onClick={() => onEdit(entry)}>
                                             <Edit2 className="h-3.5 w-3.5" />
                                         </Button>
-                                        <Button variant="ghost" size="icon" className="h-7 w-7 text-destructive" onClick={() => onDelete(entry.id)}>
+                                        <Button variant="ghost" size="icon" className="h-7 w-7 text-destructive active:scale-90 transition-transform" title="Excluir" onClick={() => setToDelete(entry)}>
                                             <Trash2 className="h-3.5 w-3.5" />
                                         </Button>
                                     </div>
@@ -125,6 +134,17 @@ export function EntriesTable({ entries, isLoading, type, onEdit, onDelete }: Pro
                     </div>
                 </div>
             )}
+
+            <ConfirmDeleteDialog
+                open={!!toDelete}
+                title={type === "income" ? "Excluir esta receita?" : "Excluir esta despesa?"}
+                description={toDelete ? `${getCategoryLabel(toDelete.category)} de ${formatBRL(toDelete.amount)}, em ${formatDateBR(toDelete.entry_date)}. Ela sai do caixa e não dá para desfazer.` : ""}
+                onCancel={() => setToDelete(null)}
+                onConfirm={() => {
+                    if (toDelete) onDelete(toDelete.id);
+                    setToDelete(null);
+                }}
+            />
         </div>
     );
 }

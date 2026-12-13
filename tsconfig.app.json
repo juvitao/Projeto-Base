@@ -16,6 +16,8 @@
 
     /* Linting */
     "strict": false,
+    /* O Zod só infere campo obrigatório com isto ligado; sem ele todo campo do schema vira opcional. */
+    "strictNullChecks": true,
     "noUnusedLocals": false,
     "noUnusedParameters": false,
     "noImplicitAny": false,

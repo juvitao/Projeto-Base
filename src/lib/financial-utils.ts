@@ -98,14 +98,31 @@ export function getStatusInfo(status: string) {
 }
 
 /**
- * Formata uma data para dd/mm/aaaa, aceitando tanto YYYY-MM-DD quanto datas ISO com tempo.
+ * Lê um valor em dinheiro digitado do jeito brasileiro e devolve número.
+ * Aceita "12,50", "1.234,56", "R$ 12,5" e também "12.50" (ponto como decimal).
+ * Devolve null quando o campo está vazio ou o texto não é um valor.
  */
-export function formatDateBR(dateStr: string): string {
-    if (!dateStr) return "";
-    let safeStr = dateStr;
-    if (!safeStr.includes("T")) {
-        safeStr = safeStr + "T12:00:00"; // Força o fuso horário seguro se for só a data
+export function parseMoneyBR(text: string): number | null {
+    const limpo = text.replace(/[^\d.,-]/g, "");
+    if (!limpo || !/\d/.test(limpo)) return null;
+
+    let normalizado: string;
+    if (limpo.includes(",")) {
+        // Vírgula é o decimal; ponto, se houver, separa milhar
+        normalizado = limpo.replace(/\./g, "").replace(",", ".");
+    } else if (/^-?\d{1,3}(\.\d{3})+$/.test(limpo)) {
+        // "1.500" sem vírgula é mil e quinhentos, não um e meio
+        normalizado = limpo.replace(/\./g, "");
+    } else {
+        normalizado = limpo;
     }
-    const d = new Date(safeStr);
-    return isNaN(d.getTime()) ? "Data Inválida" : d.toLocaleDateString("pt-BR");
+
+    const valor = Number(normalizado);
+    return Number.isFinite(valor) ? Math.round(valor * 100) / 100 : null;
+}
+
+/** Mostra um número no campo de dinheiro: 12.5 vira "12,50". */
+export function formatMoneyInput(value: number | null | undefined): string {
+    if (value == null || !Number.isFinite(value)) return "";
+    return value.toLocaleString("pt-BR", { minimumFractionDigits: 2, maximumFractionDigits: 2, useGrouping: false });
 }

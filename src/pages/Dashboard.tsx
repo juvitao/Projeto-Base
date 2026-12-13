@@ -1,4 +1,4 @@
-import { useState, useMemo, useEffect } from "react";
+import { useState, useMemo, useEffect, useCallback } from "react";
 import {
     LayoutDashboard,
     TrendingUp,
@@ -21,6 +21,9 @@ import { useDashboardData } from "@/hooks/useDashboardData";
 import { supabase } from "@/integrations/supabase/client";
 import { useAuth } from "@/contexts/AuthContext";
 import { formatBRL } from "@/lib/financial-utils";
+import { traduzErro } from "@/lib/errors";
+import { addDays, formatDateBR, getTodayStringInBrazil, startOfMonth } from "@/lib/dateUtils";
+import { LoadError } from "@/components/shared/LoadError";
 import { RankingList } from "@/components/dashboard/RankingList";
 import {
     BarChart,
@@ -55,42 +58,46 @@ const Dashboard = () => {
     const [topClients, setTopClients] = useState<any[]>([]);
     const [delinquentClients, setDelinquentClients] = useState<any[]>([]);
 
-    useEffect(() => {
+    const [rankingsError, setRankingsError] = useState<string | null>(null);
+
+    const fetchRankings = useCallback(async () => {
         if (!user) return;
-        const fetchRankings = async () => {
-            const [prodRes, clientRes, delinqRes] = await Promise.all([
-                (supabase.rpc as any)("get_top_products", { p_user_id: user.id, p_limit: 10 }),
-                (supabase.rpc as any)("get_top_clients", { p_user_id: user.id, p_limit: 10 }),
-                (supabase.rpc as any)("get_delinquent_clients", { p_user_id: user.id, p_limit: 10 }),
-            ]);
-            setTopProducts(prodRes.data ?? []);
-            setTopClients(clientRes.data ?? []);
-            setDelinquentClients(delinqRes.data ?? []);
-        };
+        const [prodRes, clientRes, delinqRes] = await Promise.all([
+            (supabase.rpc as any)("get_top_products", { p_user_id: user.id, p_limit: 10 }),
+            (supabase.rpc as any)("get_top_clients", { p_user_id: user.id, p_limit: 10 }),
+            (supabase.rpc as any)("get_delinquent_clients", { p_user_id: user.id, p_limit: 10 }),
+        ]);
+        const falha = [prodRes, clientRes, delinqRes].find(r => r.error);
+        if (falha) {
+            setRankingsError(traduzErro(falha.error));
+            return;
+        }
+        setRankingsError(null);
+        setTopProducts(prodRes.data ?? []);
+        setTopClients(clientRes.data ?? []);
+        setDelinquentClients(delinqRes.data ?? []);
+    }, [user]);
+
+    useEffect(() => {
         fetchRankings();
-    }, [user, data.isLoading]);
+    }, [fetchRankings, data.isLoading]);
 
     // Filter logic
     const filteredDaily = useMemo(() => {
-        const now = new Date();
+        const today = getTodayStringInBrazil();
         let startISO: string;
-        let endISO = now.toISOString().split("T")[0];
+        let endISO = today;
 
         switch (filter) {
             case "today":
                 startISO = endISO;
                 break;
-            case "7days": {
-                const d = new Date(now);
-                d.setDate(d.getDate() - 6);
-                startISO = d.toISOString().split("T")[0];
+            case "7days":
+                startISO = addDays(today, -6);
                 break;
-            }
-            case "month": {
-                const d = new Date(now.getFullYear(), now.getMonth(), 1);
-                startISO = d.toISOString().split("T")[0];
+            case "month":
+                startISO = startOfMonth(today);
                 break;
-            }
             case "custom":
                 startISO = customStart || endISO;
                 endISO = customEnd || endISO;
@@ -115,7 +122,21 @@ const Dashboard = () => {
         );
     }
 
-    const filterLabel = filter === "today" ? "Hoje" : filter === "7days" ? "7 dias" : filter === "month" ? "Este mês" : `${customStart} → ${customEnd}`;
+    if (data.error) {
+        return (
+            <div className="max-w-xl mx-auto px-4 pt-16">
+                <LoadError what="o resumo do negócio" message={data.error} onRetry={data.refetch} />
+            </div>
+        );
+    }
+
+    const filterLabel = filter === "today"
+        ? "Hoje"
+        : filter === "7days"
+            ? "7 dias"
+            : filter === "month"
+                ? "Este mês"
+                : `${formatDateBR(customStart) || "início"} a ${formatDateBR(customEnd) || "hoje"}`;
 
     return (
         <div className="space-y-6 max-w-7xl mx-auto px-4 pb-20">
@@ -184,14 +205,14 @@ const Dashboard = () => {
             {/* ==================== ROW 1: PERIOD KPIs ==================== */}
             <section>
                 <h2 className="text-xs font-black uppercase tracking-widest text-muted-foreground mb-3 flex items-center gap-2">
-                    <ShoppingCart className="w-3.5 h-3.5" /> Resumo — {filterLabel}
+                    <ShoppingCart className="w-3.5 h-3.5" /> Resumo: {filterLabel}
                 </h2>
                 <div className="grid grid-cols-2 lg:grid-cols-5 gap-3">
                     <KPICard label="Vendas (período)" value={formatBRL(filteredTotals.vendas)} accent />
                     <KPICard label="Receitas" value={formatBRL(filteredTotals.receitas)} color="text-emerald-500" />
                     <KPICard label="Despesas" value={formatBRL(filteredTotals.despesas)} color="text-red-500" />
                     <KPICard label="Resultado" value={formatBRL(filteredTotals.lucro)} color={filteredTotals.lucro >= 0 ? "text-emerald-500" : "text-red-500"} />
-                    <KPICard label="Ticket Médio" value={formatBRL(data.averageTicket)} sub={`Top: ${PAYMENT_LABELS[data.topPaymentMethod] ?? data.topPaymentMethod}`} />
+                    <KPICard label="Ticket Médio" value={formatBRL(data.averageTicket)} sub={data.topPaymentMethod ? `Mais usado: ${PAYMENT_LABELS[data.topPaymentMethod] ?? data.topPaymentMethod}` : undefined} />
                 </div>
             </section>
 
@@ -248,7 +269,7 @@ const Dashboard = () => {
                                     <div key={sale.id} className="flex items-center justify-between py-2 border-b border-border/30 last:border-0">
                                         <div className="min-w-0">
                                             <p className="text-sm font-bold truncate">{sale.client}</p>
-                                            <p className="text-[10px] text-muted-foreground">{sale.date} • {PAYMENT_LABELS[sale.method] ?? sale.method}</p>
+                                            <p className="text-[10px] text-muted-foreground">{formatDateBR(sale.date)} • {PAYMENT_LABELS[sale.method] ?? (sale.method || "Pagamento não informado")}</p>
                                         </div>
                                         <p className="text-sm font-black text-emerald-500 shrink-0 ml-3">{formatBRL(sale.amount)}</p>
                                     </div>
@@ -305,6 +326,9 @@ const Dashboard = () => {
             </div>
 
             {/* ==================== ROW 5: BI RANKINGS ==================== */}
+            {rankingsError ? (
+                <LoadError what="os rankings" message={rankingsError} onRetry={fetchRankings} />
+            ) : (
             <div className="grid gap-4 lg:grid-cols-3">
                 <RankingList
                     title="Top 10 Produtos"
@@ -342,6 +366,7 @@ const Dashboard = () => {
                     valueColor="text-red-500"
                 />
             </div>
+            )}
         </div>
     );
 };

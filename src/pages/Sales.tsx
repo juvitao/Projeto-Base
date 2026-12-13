@@ -1,12 +1,13 @@
 import { useState } from "react";
 import { Button } from "@/components/ui/button";
-import { Plus, ShoppingCart } from "lucide-react";
+import { Plus } from "lucide-react";
 import { SalesTable } from "@/components/sales/SalesTable";
 import { SaleFormSheet } from "@/components/sales/SaleFormSheet";
 import { useSales } from "@/hooks/useSales";
+import { LoadError } from "@/components/shared/LoadError";
 
 const Sales = () => {
-    const { sales, isLoading, createSale, deleteSale } = useSales();
+    const { sales, isLoading, error, fetchSales, createSale, deleteSale } = useSales();
     const [sheetOpen, setSheetOpen] = useState(false);
 
     return (
@@ -21,6 +22,10 @@ const Sales = () => {
                 </Button>
             </div>
 
+            {error ? (
+                <LoadError what="as vendas" message={error} onRetry={fetchSales} />
+            ) : (
+            <>
             {/* Summary cards */}
             <div className="grid gap-4 grid-cols-2 lg:grid-cols-4">
                 <div className="rounded-xl border p-4">
@@ -42,6 +47,8 @@ const Sales = () => {
             </div>
 
             <SalesTable sales={sales} isLoading={isLoading} onDelete={deleteSale} />
+            </>
+            )}
 
             <SaleFormSheet
                 open={sheetOpen}

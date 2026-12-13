@@ -12,6 +12,7 @@ import { Badge } from "@/components/ui/badge";
 import { Loader2, UserCheck, UserX, RefreshCw } from "lucide-react";
 import { supabase } from "@/integrations/supabase/client";
 import { useToast } from "@/hooks/use-toast";
+import { traduzErro } from "@/lib/errors";
 
 interface SellerRow {
     user_id: string;
@@ -64,7 +65,7 @@ export default function AdminUsers() {
             .eq("user_id", userId);
 
         if (error) {
-            toast({ title: "Erro", description: error.message, variant: "destructive" });
+            toast({ title: "A vendedora não foi alterada", description: traduzErro(error), variant: "destructive" });
         } else {
             toast({ title: currentlyActive ? "Vendedora desativada" : "Vendedora reativada" });
             fetchData();
@@ -78,7 +79,7 @@ export default function AdminUsers() {
             .eq("user_id", userId);
 
         if (error) {
-            toast({ title: "Erro", description: error.message, variant: "destructive" });
+            toast({ title: "O plano não foi alterado", description: traduzErro(error), variant: "destructive" });
         } else {
             toast({ title: "Plano alterado com sucesso!" });
             fetchData();

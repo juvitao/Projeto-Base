@@ -11,6 +11,7 @@ import { Textarea } from "@/components/ui/textarea";
 import { Loader2, Upload, CheckCircle2, AlertCircle } from "lucide-react";
 import { supabase } from "@/integrations/supabase/client";
 import { useToast } from "@/hooks/use-toast";
+import { traduzErro } from "@/lib/errors";
 
 interface ParsedClient {
     name: string;
@@ -82,8 +83,8 @@ export function BulkClientImportDialog({ open, onClose, onImported }: Props) {
             setResult({ imported, failed: valid.length - imported });
             toast({ title: `${imported} clientes importados!` });
             onImported();
-        } catch (err: any) {
-            toast({ title: "Erro ao importar", description: err.message, variant: "destructive" });
+        } catch (err) {
+            toast({ title: "Erro ao importar", description: traduzErro(err), variant: "destructive" });
         } finally {
             setIsImporting(false);
         }
@@ -134,7 +135,7 @@ export function BulkClientImportDialog({ open, onClose, onImported }: Props) {
                                 <div className="border rounded-lg overflow-hidden">
                                     <div className="bg-muted/50 px-3 py-2 border-b">
                                         <p className="text-xs font-bold uppercase tracking-wider text-muted-foreground">
-                                            Prévia — {validCount} cliente{validCount !== 1 ? "s" : ""} válido{validCount !== 1 ? "s" : ""}
+                                            Prévia: {validCount} cliente{validCount !== 1 ? "s" : ""} válido{validCount !== 1 ? "s" : ""}
                                         </p>
                                     </div>
                                     <div className="max-h-[200px] overflow-y-auto">
@@ -150,7 +151,7 @@ export function BulkClientImportDialog({ open, onClose, onImported }: Props) {
                                                 ) : (
                                                     <AlertCircle className="w-3 h-3 text-red-400 shrink-0" />
                                                 )}
-                                                <span className="font-medium">{c.name || "—"}</span>
+                                                <span className="font-medium">{c.name || "Sem nome"}</span>
                                                 <span className="text-muted-foreground ml-auto">{c.phone || "sem telefone"}</span>
                                             </div>
                                         ))}

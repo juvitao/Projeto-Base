@@ -13,9 +13,9 @@ export interface FinancialKPIs {
     overdueCount: number;
 }
 
-export function useFinancialKPIs(): { kpis: FinancialKPIs; isLoading: boolean } {
-    const { entries, isLoading: entriesLoading } = useFinancialEntries();
-    const { receivables, isLoading: receivablesLoading } = useReceivables();
+export function useFinancialKPIs(): { kpis: FinancialKPIs; isLoading: boolean; error: string | null; refetch: () => void } {
+    const { entries, isLoading: entriesLoading, error: entriesError, fetchEntries } = useFinancialEntries();
+    const { receivables, isLoading: receivablesLoading, error: receivablesError, fetchReceivables } = useReceivables();
 
     const kpis = useMemo<FinancialKPIs>(() => {
         const incomes = entries.filter((e) => e.type === "income");
@@ -41,5 +41,10 @@ export function useFinancialKPIs(): { kpis: FinancialKPIs; isLoading: boolean } 
         };
     }, [entries, receivables]);
 
-    return { kpis, isLoading: entriesLoading || receivablesLoading };
+    return {
+        kpis,
+        isLoading: entriesLoading || receivablesLoading,
+        error: entriesError ?? receivablesError,
+        refetch: () => { fetchEntries(); fetchReceivables(); },
+    };
 }

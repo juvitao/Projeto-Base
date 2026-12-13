@@ -2,6 +2,8 @@ import { useState, useEffect, useCallback } from "react";
 import { supabase } from "@/integrations/supabase/client";
 import { useAuth } from "@/contexts/AuthContext";
 import { useToast } from "@/hooks/use-toast";
+import { traduzErro } from "@/lib/errors";
+import { getTodayStringInBrazil } from "@/lib/dateUtils";
 import type { Database } from "@/integrations/supabase/types";
 
 type Receivable = Database["public"]["Tables"]["vora_receivables"]["Row"];
@@ -13,6 +15,7 @@ export function useReceivables() {
     const { toast } = useToast();
     const [receivables, setReceivables] = useState<Receivable[]>([]);
     const [isLoading, setIsLoading] = useState(true);
+    const [error, setError] = useState<string | null>(null);
 
     const fetchReceivables = useCallback(async () => {
         if (!user) return;
@@ -26,7 +29,7 @@ export function useReceivables() {
             if (error) throw error;
 
             // Auto-update overdue status and persist to DB
-            const today = new Date().toISOString().split("T")[0];
+            const today = getTodayStringInBrazil();
             const overdueIds: string[] = [];
             const updated = (data ?? []).map((r) => {
                 if (r.status === "pending" && r.due_date < today) {
@@ -45,8 +48,9 @@ export function useReceivables() {
             }
 
             setReceivables(updated);
-        } catch (err: any) {
-            toast({ title: "Erro ao carregar recebíveis", description: err.message, variant: "destructive" });
+            setError(null);
+        } catch (err) {
+            setError(traduzErro(err));
         } finally {
             setIsLoading(false);
         }
@@ -66,8 +70,8 @@ export function useReceivables() {
             if (error) throw error;
             toast({ title: "Recebível registrado!" });
             fetchReceivables();
-        } catch (err: any) {
-            toast({ title: "Erro ao registrar", description: err.message, variant: "destructive" });
+        } catch (err) {
+            toast({ title: "O fiado não foi registrado", description: traduzErro(err), variant: "destructive" });
         }
     };
 
@@ -80,8 +84,8 @@ export function useReceivables() {
             if (error) throw error;
             toast({ title: "Recebível atualizado!" });
             fetchReceivables();
-        } catch (err: any) {
-            toast({ title: "Erro ao atualizar", description: err.message, variant: "destructive" });
+        } catch (err) {
+            toast({ title: "O fiado não foi atualizado", description: traduzErro(err), variant: "destructive" });
         }
     };
 
@@ -94,13 +98,13 @@ export function useReceivables() {
             if (error) throw error;
             toast({ title: "Recebível excluído!" });
             fetchReceivables();
-        } catch (err: any) {
-            toast({ title: "Erro ao excluir", description: err.message, variant: "destructive" });
+        } catch (err) {
+            toast({ title: "O fiado não foi excluído", description: traduzErro(err), variant: "destructive" });
         }
     };
 
     const markAsPaid = async (id: string, paymentDate?: string) => {
-        const date = paymentDate || new Date().toISOString().split("T")[0];
+        const date = paymentDate || getTodayStringInBrazil();
         const receivable = receivables.find(r => r.id === id);
         if (!receivable) return;
         try {
@@ -116,10 +120,10 @@ export function useReceivables() {
             if (error) throw error;
             toast({ title: "Pagamento confirmado!" });
             fetchReceivables();
-        } catch (err: any) {
-            toast({ title: "Erro ao confirmar pagamento", description: err.message, variant: "destructive" });
+        } catch (err) {
+            toast({ title: "O pagamento não foi confirmado", description: traduzErro(err), variant: "destructive" });
         }
     };
 
-    return { receivables, isLoading, fetchReceivables, createReceivable, updateReceivable, deleteReceivable, markAsPaid };
+    return { receivables, isLoading, error, fetchReceivables, createReceivable, updateReceivable, deleteReceivable, markAsPaid };
 }

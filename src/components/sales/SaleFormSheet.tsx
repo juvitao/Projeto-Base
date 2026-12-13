@@ -30,7 +30,11 @@ import { formatBRL } from "@/lib/financial-utils";
 import { useClientSearch } from "@/hooks/useClientSearch";
 import { useInventory, type InventoryWithProduct } from "@/hooks/useInventory";
 import { QuickClientDialog } from "./QuickClientDialog";
-import type { CreateSalePayload } from "@/hooks/useSales";
+import { MoneyInput } from "@/components/shared/MoneyInput";
+import { LoadError } from "@/components/shared/LoadError";
+import { addDays, brazilDayToTimestamp, getTodayStringInBrazil } from "@/lib/dateUtils";
+import { saleSchema, type CreateSalePayload } from "@/lib/schemas/sale";
+import { primeiraMensagem } from "@/lib/schemas/common";
 import type { Database } from "@/integrations/supabase/types";
 
 type Client = Database["public"]["Tables"]["vora_clients"]["Row"];
@@ -53,7 +57,7 @@ interface Installment {
 interface Props {
     open: boolean;
     onClose: () => void;
-    onSave: (payload: CreateSalePayload) => Promise<any>;
+    onSave: (payload: CreateSalePayload) => Promise<string | null>;
 }
 
 const PAYMENT_OPTIONS = [
@@ -72,26 +76,27 @@ export function SaleFormSheet({ open, onClose, onSave }: Props) {
     const [clientQuery, setClientQuery] = useState("");
     const [showClientDropdown, setShowClientDropdown] = useState(false);
     const [quickClientOpen, setQuickClientOpen] = useState(false);
-    const { clients, searchClients, fetchAllClients } = useClientSearch();
+    const { clients, isSearching, error: clientSearchError, searchClients } = useClientSearch();
 
     // Cart
     const [cartItems, setCartItems] = useState<CartItem[]>([]);
     const [productQuery, setProductQuery] = useState("");
-    const { inventory, deductStock } = useInventory();
+    const { inventory, error: inventoryError, fetchInventory } = useInventory();
     const availableInventory = inventory.filter(i => i.quantity > 0);
 
     // Payment
     const [paymentMethod, setPaymentMethod] = useState("dinheiro");
-    const [saleDate, setSaleDate] = useState(new Date().toISOString().split("T")[0]);
-    const [discount, setDiscount] = useState("");
+    const [saleDate, setSaleDate] = useState(getTodayStringInBrazil);
+    const [discount, setDiscount] = useState<number | null>(null);
 
     // Installments
     const [numInstallments, setNumInstallments] = useState(2);
-    const [downPayment, setDownPayment] = useState("");
+    const [downPayment, setDownPayment] = useState<number | null>(null);
     const [firstInstallmentDate, setFirstInstallmentDate] = useState("");
     const [installments, setInstallments] = useState<Installment[]>([]);
 
     const [isSubmitting, setIsSubmitting] = useState(false);
+    const [formError, setFormError] = useState<string | null>(null);
 
     // Init
     useEffect(() => {
@@ -100,13 +105,15 @@ export function SaleFormSheet({ open, onClose, onSave }: Props) {
             setClientQuery("");
             setCartItems([]);
             setPaymentMethod("dinheiro");
-            setSaleDate(new Date().toISOString().split("T")[0]);
-            setDiscount("");
+            setSaleDate(getTodayStringInBrazil());
+            setDiscount(null);
             setNumInstallments(2);
-            setDownPayment("");
+            setDownPayment(null);
             setFirstInstallmentDate("");
             setInstallments([]);
-            fetchAllClients();
+            setFormError(null);
+            // O estoque pode ter mudado desde a última venda: busca de novo ao abrir
+            fetchInventory();
         }
     }, [open]);
 
@@ -130,7 +137,8 @@ export function SaleFormSheet({ open, onClose, onSave }: Props) {
         () => cartItems.reduce((sum, i) => sum + i.quantity * i.unit_price, 0),
         [cartItems]
     );
-    const discountNum = parseFloat(discount) || 0;
+    const discountNum = discount ?? 0;
+    const downPaymentNum = downPayment ?? 0;
     const total = Math.max(0, subtotal - discountNum);
 
     // Generate installments when fiado settings change
@@ -139,8 +147,7 @@ export function SaleFormSheet({ open, onClose, onSave }: Props) {
             setInstallments([]);
             return;
         }
-        const dp = parseFloat(downPayment) || 0;
-        const remaining = total - dp;
+        const remaining = total - downPaymentNum;
         if (remaining <= 0) {
             setInstallments([]);
             return;
@@ -148,18 +155,16 @@ export function SaleFormSheet({ open, onClose, onSave }: Props) {
         const perInstallment = Math.round((remaining / numInstallments) * 100) / 100;
         const newInstallments: Installment[] = [];
         for (let i = 0; i < numInstallments; i++) {
-            const date = new Date(firstInstallmentDate + "T12:00:00");
-            date.setDate(date.getDate() + i * 30);
             const isLast = i === numInstallments - 1;
             newInstallments.push({
                 amount_due: isLast ? remaining - perInstallment * (numInstallments - 1) : perInstallment,
-                due_date: date.toISOString().split("T")[0],
+                due_date: addDays(firstInstallmentDate, i * 30),
             });
         }
         setInstallments(newInstallments);
-    }, [paymentMethod, numInstallments, downPayment, firstInstallmentDate, total]);
+    }, [paymentMethod, numInstallments, downPaymentNum, firstInstallmentDate, total]);
 
-    const installmentsTotal = installments.reduce((s, i) => s + i.amount_due, 0) + (parseFloat(downPayment) || 0);
+    const installmentsTotal = installments.reduce((s, i) => s + i.amount_due, 0) + downPaymentNum;
     const installmentsMatch = paymentMethod !== "fiado" || Math.abs(installmentsTotal - total) < 0.02;
 
     // Cart actions
@@ -194,37 +199,43 @@ export function SaleFormSheet({ open, onClose, onSave }: Props) {
 
     const handleSubmit = async () => {
         if (!canSubmit || !selectedClient) return;
+
+        const semEstoque = cartItems.find((i) => i.inventory_id && i.quantity > i.max_qty);
+        if (semEstoque) {
+            setFormError(`Não tem estoque suficiente de ${semEstoque.name}: só ${semEstoque.max_qty === 1 ? "resta 1" : `restam ${semEstoque.max_qty}`}.`);
+            return;
+        }
+
+        const isFiado = paymentMethod === "fiado";
+        const parsed = saleSchema.safeParse({
+            client_id: selectedClient.id,
+            sale_date: brazilDayToTimestamp(saleDate),
+            payment_method: paymentMethod,
+            discount: discountNum,
+            total_amount: total,
+            installments: isFiado ? numInstallments : 1,
+            first_installment_date: isFiado && firstInstallmentDate ? `${firstInstallmentDate}T12:00:00-03:00` : "",
+            items: cartItems.map((i) => ({
+                product_id: i.product_id,
+                inventory_id: i.inventory_id,
+                name: i.name,
+                quantity: i.quantity,
+                unit_price: i.unit_price,
+                needs_ordering: !i.inventory_id,
+            })),
+            receivables: isFiado ? installments : [],
+        });
+        if (!parsed.success) {
+            setFormError(primeiraMensagem(parsed.error));
+            return;
+        }
+
+        setFormError(null);
         setIsSubmitting(true);
         try {
-            const result = await onSave({
-                client_id: selectedClient.id,
-                sale_date: saleDate,
-                payment_method: paymentMethod,
-                discount: discountNum,
-                total_amount: total,
-                installments: paymentMethod === "fiado" ? numInstallments : 1,
-                first_installment_date: firstInstallmentDate,
-                items: cartItems.map((i) => ({
-                    product_id: i.product_id,
-                    inventory_id: i.inventory_id,
-                    name: i.name,
-                    quantity: i.quantity,
-                    unit_price: i.unit_price,
-                    needs_ordering: !i.inventory_id,
-                })),
-                receivables: paymentMethod === "fiado" ? installments : [],
-            });
-
-            // Deduct stock automatically after successful sale
-            if (result) {
-                await deductStock(
-                    cartItems
-                        .filter(i => i.inventory_id)
-                        .map(i => ({ inventory_id: i.inventory_id, quantity: i.quantity }))
-                );
-            }
-
-            onClose();
+            // A baixa de estoque é feita pela própria RPC da venda, uma vez só.
+            const saleId = await onSave(parsed.data);
+            if (saleId) onClose();
         } finally {
             setIsSubmitting(false);
         }
@@ -270,12 +281,20 @@ export function SaleFormSheet({ open, onClose, onSave }: Props) {
                                             onChange={(e) => setClientQuery(e.target.value)}
                                             onFocus={() => clientQuery.length >= 2 && setShowClientDropdown(true)}
                                         />
+                                        {clientSearchError && (
+                                            <p role="alert" className="mt-1.5 text-xs text-destructive">
+                                                A busca de clientes falhou. {clientSearchError}
+                                            </p>
+                                        )}
+                                        {showClientDropdown && !clientSearchError && !isSearching && clients.length === 0 && (
+                                            <p className="mt-1.5 text-xs text-muted-foreground">Nenhuma cliente com esse nome ou telefone.</p>
+                                        )}
                                         {showClientDropdown && clients.length > 0 && (
                                             <div className="absolute z-50 top-full left-0 right-0 mt-1.5 bg-popover border border-border/50 rounded-xl shadow-xl max-h-48 overflow-auto p-1">
                                                 {clients.map((c) => (
                                                     <button
                                                         key={c.id}
-                                                        className="w-full text-left px-3 py-2.5 hover:bg-primary/5 rounded-lg text-sm transition-colors flex items-center gap-3"
+                                                        className="w-full text-left px-3 py-2.5 hover:bg-primary/5 active:bg-primary/10 rounded-lg text-sm transition-colors flex items-center gap-3"
                                                         onClick={() => { setSelectedClient(c); setShowClientDropdown(false); setClientQuery(""); }}
                                                     >
                                                         <div className="w-7 h-7 rounded-full bg-primary/10 flex items-center justify-center text-primary shrink-0">
@@ -298,6 +317,7 @@ export function SaleFormSheet({ open, onClose, onSave }: Props) {
                             {/* ==================== CARRINHO ==================== */}
                             <section className="space-y-3">
                                 <Label className="text-sm font-bold">Produtos</Label>
+                                {inventoryError && <LoadError what="o estoque" message={inventoryError} onRetry={fetchInventory} />}
 
                                 {cartItems.map((item) => (
                                     <div key={item.id} className="flex gap-2 items-start bg-muted/30 p-3 rounded-lg">
@@ -321,12 +341,9 @@ export function SaleFormSheet({ open, onClose, onSave }: Props) {
                                                 </div>
                                                 <div>
                                                     <Label className="text-xs text-muted-foreground">Valor Un.</Label>
-                                                    <Input
-                                                        type="number"
-                                                        step="0.01"
-                                                        min="0"
-                                                        value={item.unit_price || ""}
-                                                        onChange={(e) => updateCartItem(item.id, "unit_price", parseFloat(e.target.value) || 0)}
+                                                    <MoneyInput
+                                                        value={item.unit_price || null}
+                                                        onChange={(v) => updateCartItem(item.id, "unit_price", v ?? 0)}
                                                         className="h-8 text-sm"
                                                     />
                                                 </div>
@@ -338,7 +355,7 @@ export function SaleFormSheet({ open, onClose, onSave }: Props) {
                                                 </div>
                                             </div>
                                         </div>
-                                        <Button variant="ghost" size="icon" className="h-8 w-8 text-destructive shrink-0 mt-1" onClick={() => removeCartItem(item.id)}>
+                                        <Button variant="ghost" size="icon" className="h-8 w-8 text-destructive shrink-0 mt-1 active:scale-90 transition-transform" title="Tirar da venda" onClick={() => removeCartItem(item.id)}>
                                             <Trash2 className="h-3.5 w-3.5" />
                                         </Button>
                                     </div>
@@ -409,15 +426,7 @@ export function SaleFormSheet({ open, onClose, onSave }: Props) {
                                 </div>
                                 <div className="flex items-center gap-2">
                                     <Label className="text-sm text-muted-foreground shrink-0">Desconto</Label>
-                                    <Input
-                                        type="number"
-                                        step="0.01"
-                                        min="0"
-                                        placeholder="0,00"
-                                        value={discount}
-                                        onChange={(e) => setDiscount(e.target.value)}
-                                        className="h-8 text-sm w-28 ml-auto"
-                                    />
+                                    <MoneyInput value={discount} onChange={setDiscount} className="h-8 text-sm w-28 ml-auto" />
                                 </div>
                                 <div className="flex justify-between text-lg font-bold">
                                     <span>Total</span>
@@ -468,15 +477,7 @@ export function SaleFormSheet({ open, onClose, onSave }: Props) {
                                             </div>
                                             <div className="space-y-1">
                                                 <Label className="text-xs">Entrada</Label>
-                                                <Input
-                                                    type="number"
-                                                    step="0.01"
-                                                    min="0"
-                                                    placeholder="0,00"
-                                                    value={downPayment}
-                                                    onChange={(e) => setDownPayment(e.target.value)}
-                                                    className="h-8 text-sm"
-                                                />
+                                                <MoneyInput value={downPayment} onChange={setDownPayment} className="h-8 text-sm" />
                                             </div>
                                             <div className="space-y-1">
                                                 <Label className="text-xs">1ª Parcela</Label>
@@ -493,10 +494,10 @@ export function SaleFormSheet({ open, onClose, onSave }: Props) {
                                         {installments.length > 0 && (
                                             <div className="space-y-2 mt-2">
                                                 <p className="text-xs text-muted-foreground">Cronograma de Parcelas</p>
-                                                {parseFloat(downPayment) > 0 && (
+                                                {downPaymentNum > 0 && (
                                                     <div className="flex justify-between text-xs bg-emerald-500/10 px-2 py-1.5 rounded">
                                                         <span className="text-emerald-400">Entrada</span>
-                                                        <span className="font-medium">{formatBRL(parseFloat(downPayment))}</span>
+                                                        <span className="font-medium">{formatBRL(downPaymentNum)}</span>
                                                     </div>
                                                 )}
                                                 {installments.map((inst, i) => (
@@ -512,13 +513,11 @@ export function SaleFormSheet({ open, onClose, onSave }: Props) {
                                                             }}
                                                             className="h-7 text-xs flex-1"
                                                         />
-                                                        <Input
-                                                            type="number"
-                                                            step="0.01"
+                                                        <MoneyInput
                                                             value={inst.amount_due}
-                                                            onChange={(e) => {
+                                                            onChange={(v) => {
                                                                 const updated = [...installments];
-                                                                updated[i] = { ...updated[i], amount_due: parseFloat(e.target.value) || 0 };
+                                                                updated[i] = { ...updated[i], amount_due: v ?? 0 };
                                                                 setInstallments(updated);
                                                             }}
                                                             className="h-7 text-xs w-24"
@@ -550,9 +549,10 @@ export function SaleFormSheet({ open, onClose, onSave }: Props) {
                             {isSubmitting ? (
                                 <><Loader2 className="mr-2 h-4 w-4 animate-spin" /> Salvando...</>
                             ) : (
-                                <>Finalizar Venda — {formatBRL(total)}</>
+                                <>Finalizar Venda · {formatBRL(total)}</>
                             )}
                         </Button>
+                        {formError && <p role="alert" className="text-center text-xs text-destructive">{formError}</p>}
                         {!installmentsMatch && paymentMethod === "fiado" && (
                             <p className="text-center text-xs text-red-500">Ajuste as parcelas para fechar com o total</p>
                         )}

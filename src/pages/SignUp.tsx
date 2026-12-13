@@ -6,6 +6,7 @@ import { Mail, Lock, Loader2 } from "lucide-react";
 import { useNavigate, Link } from "react-router-dom";
 import { supabase } from "@/integrations/supabase/client";
 import { useToast } from "@/hooks/use-toast";
+import { traduzErro } from "@/lib/errors";
 import { VoraLogo } from "@/components/VoraLogo";
 
 const SignUp = () => {
@@ -45,10 +46,10 @@ const SignUp = () => {
       // Opcional: redirecionar para o login após criar a conta
       // navigate("/login");
       
-    } catch (error: any) {
+    } catch (error) {
       toast({
-        title: "Erro ao criar conta",
-        description: error.message || "Erro ao autenticar",
+        title: "A conta não foi criada",
+        description: traduzErro(error),
         variant: "destructive"
       });
     } finally {

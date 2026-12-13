@@ -14,6 +14,7 @@ import {
 import { Table, TableBody, TableCell, TableHead, TableHeader, TableRow } from "@/components/ui/table";
 import { Loader2, Plus, Trash2, ChevronsUpDown, Check, AlertTriangle } from "lucide-react";
 import { useBrands } from "@/hooks/useInventory";
+import { traduzErro } from "@/lib/errors";
 import { useToast } from "@/hooks/use-toast";
 import { formatBRL } from "@/lib/financial-utils";
 import { cn } from "@/lib/utils";
@@ -101,8 +102,8 @@ export function BulkInventoryReview({ initialItems, onCancel, onConfirm, isCommi
             const brand = await createBrand(name);
             updateItem(idx, { brand_id: brand.id, brand_name: brand.name });
             toast({ title: `Marca "${brand.name}" criada` });
-        } catch (err: any) {
-            toast({ title: "Erro ao criar marca", description: err.message, variant: "destructive" });
+        } catch (err) {
+            toast({ title: "A marca não foi criada", description: traduzErro(err), variant: "destructive" });
         }
     };
 

@@ -1,6 +1,8 @@
 import { useState, useEffect, useCallback, useMemo } from "react";
 import { supabase } from "@/integrations/supabase/client";
 import { useAuth } from "@/contexts/AuthContext";
+import { traduzErro } from "@/lib/errors";
+import { addDays, getTodayStringInBrazil, startOfMonth, toBrazilDay } from "@/lib/dateUtils";
 
 interface DailyData {
     date: string;       // "27/02"
@@ -63,11 +65,15 @@ export interface DashboardData {
     }[];
 
     isLoading: boolean;
+    /** Frase de erro quando alguma leitura falhou; nesse caso os números não valem. */
+    error: string | null;
+    refetch: () => void;
 }
 
 export function useDashboardData(): DashboardData {
     const { user } = useAuth();
     const [isLoading, setIsLoading] = useState(true);
+    const [error, setError] = useState<string | null>(null);
     const [rawSales, setRawSales] = useState<any[]>([]);
     const [rawClients, setRawClients] = useState<any[]>([]);
     const [rawInventory, setRawInventory] = useState<any[]>([]);
@@ -81,17 +87,20 @@ export function useDashboardData(): DashboardData {
             const [salesRes, clientsRes, inventoryRes, entriesRes, receivablesRes] = await Promise.all([
                 supabase.from("vora_sales").select("*, vora_clients(name, phone)").eq("user_id", user.id).order("sale_date", { ascending: false }),
                 supabase.from("vora_clients").select("*").eq("user_id", user.id),
-                supabase.from("vora_inventory").select("*, master_product:master_products(name, category, brand:master_brands(name, color))").eq("user_id", user.id),
+                supabase.from("vora_inventory").select("quantity, sale_price, cost_price").eq("user_id", user.id),
                 supabase.from("vora_financial_entries").select("*").eq("user_id", user.id),
                 supabase.from("vora_receivables").select("*").eq("user_id", user.id),
             ]);
+            const falha = [salesRes, clientsRes, inventoryRes, entriesRes, receivablesRes].find(r => r.error);
+            if (falha?.error) throw falha.error;
             setRawSales(salesRes.data ?? []);
             setRawClients(clientsRes.data ?? []);
             setRawInventory(inventoryRes.data ?? []);
             setRawEntries(entriesRes.data ?? []);
             setRawReceivables(receivablesRes.data ?? []);
-        } catch {
-            // silent
+            setError(null);
+        } catch (err) {
+            setError(traduzErro(err));
         } finally {
             setIsLoading(false);
         }
@@ -100,25 +109,26 @@ export function useDashboardData(): DashboardData {
     useEffect(() => { fetchAll(); }, [fetchAll]);
 
     return useMemo(() => {
-        const today = new Date().toISOString().split("T")[0];
-        const now = new Date();
-        const weekAgo = new Date(now); weekAgo.setDate(weekAgo.getDate() - 7);
-        const monthStart = new Date(now.getFullYear(), now.getMonth(), 1).toISOString().split("T")[0];
+        // "Hoje", semana e mês contam pelo dia em São Paulo; a venda vem com hora e é convertida.
+        const today = getTodayStringInBrazil();
+        const weekAgo = addDays(today, -7);
+        const monthStart = startOfMonth(today);
+        const saleDay = (s: { sale_date: string }) => toBrazilDay(s.sale_date);
 
         // Sales
         const totalSalesAmount = rawSales.reduce((s, sale) => s + Number(sale.total_amount || 0), 0);
-        const salesToday = rawSales.filter(s => s.sale_date === today).reduce((sum, s) => sum + Number(s.total_amount || 0), 0);
-        const salesThisWeek = rawSales.filter(s => s.sale_date >= weekAgo.toISOString().split("T")[0]).reduce((sum, s) => sum + Number(s.total_amount || 0), 0);
-        const salesThisMonth = rawSales.filter(s => s.sale_date >= monthStart).reduce((sum, s) => sum + Number(s.total_amount || 0), 0);
+        const salesToday = rawSales.filter(s => saleDay(s) === today).reduce((sum, s) => sum + Number(s.total_amount || 0), 0);
+        const salesThisWeek = rawSales.filter(s => saleDay(s) >= weekAgo).reduce((sum, s) => sum + Number(s.total_amount || 0), 0);
+        const salesThisMonth = rawSales.filter(s => saleDay(s) >= monthStart).reduce((sum, s) => sum + Number(s.total_amount || 0), 0);
         const averageTicket = rawSales.length > 0 ? totalSalesAmount / rawSales.length : 0;
 
         // Top payment method
         const methodCounts: Record<string, number> = {};
         rawSales.forEach(s => { const m = s.payment_method || "N/A"; methodCounts[m] = (methodCounts[m] || 0) + 1; });
-        const topPaymentMethod = Object.entries(methodCounts).sort((a, b) => b[1] - a[1])[0]?.[0] || "—";
+        const topPaymentMethod = Object.entries(methodCounts).sort((a, b) => b[1] - a[1])[0]?.[0] || "";
 
         // Clients
-        const clientsThisMonth = rawClients.filter(c => c.created_at && c.created_at >= monthStart).length;
+        const clientsThisMonth = rawClients.filter(c => c.created_at && toBrazilDay(c.created_at) >= monthStart).length;
 
         // Top clients by purchases
         const clientPurchases: Record<string, { name: string; phone: string | null; total: number; lastDate: string | null }> = {};
@@ -161,17 +171,12 @@ export function useDashboardData(): DashboardData {
 
         // Daily chart (full current month: day 1 to today)
         const dailyData: DailyData[] = [];
-        const monthStartDate = new Date(now.getFullYear(), now.getMonth(), 1);
-        const totalDaysInMonth = Math.ceil((now.getTime() - monthStartDate.getTime()) / (1000 * 60 * 60 * 24)) + 1;
-        for (let i = 0; i < totalDaysInMonth; i++) {
-            const d = new Date(monthStartDate);
-            d.setDate(d.getDate() + i);
-            const isoDate = d.toISOString().split("T")[0];
-            const label = `${String(d.getDate()).padStart(2, "0")}/${String(d.getMonth() + 1).padStart(2, "0")}`;
+        for (let isoDate = monthStart; isoDate <= today; isoDate = addDays(isoDate, 1)) {
+            const label = `${isoDate.slice(8, 10)}/${isoDate.slice(5, 7)}`;
 
-            const daySales = rawSales.filter(s => s.sale_date === isoDate).reduce((sum, s) => sum + Number(s.total_amount || 0), 0);
-            const dayIncome = rawEntries.filter(e => e.type === "income" && e.date === isoDate).reduce((sum, e) => sum + Number(e.amount), 0);
-            const dayExpense = rawEntries.filter(e => e.type === "expense" && e.date === isoDate).reduce((sum, e) => sum + Number(e.amount), 0);
+            const daySales = rawSales.filter(s => saleDay(s) === isoDate).reduce((sum, s) => sum + Number(s.total_amount || 0), 0);
+            const dayIncome = rawEntries.filter(e => e.type === "income" && e.entry_date === isoDate).reduce((sum, e) => sum + Number(e.amount), 0);
+            const dayExpense = rawEntries.filter(e => e.type === "expense" && e.entry_date === isoDate).reduce((sum, e) => sum + Number(e.amount), 0);
 
             dailyData.push({ date: label, dateISO: isoDate, vendas: daySales, receitas: dayIncome, despesas: dayExpense });
         }
@@ -182,7 +187,7 @@ export function useDashboardData(): DashboardData {
             date: s.sale_date,
             client: (s.vora_clients as any)?.name || "Sem cliente",
             amount: Number(s.total_amount || 0),
-            method: s.payment_method || "—",
+            method: s.payment_method || "",
         }));
 
         return {
@@ -212,6 +217,8 @@ export function useDashboardData(): DashboardData {
             dailyData,
             recentSales,
             isLoading,
+            error,
+            refetch: fetchAll,
         };
-    }, [rawSales, rawClients, rawInventory, rawEntries, rawReceivables, isLoading]);
+    }, [rawSales, rawClients, rawInventory, rawEntries, rawReceivables, isLoading, error, fetchAll]);
 }

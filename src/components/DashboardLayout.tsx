@@ -25,7 +25,7 @@ function DashboardContent({ children }: { children: React.ReactNode }) {
           <div className="hidden md:flex items-center gap-3">
             <div className="h-2 w-2 rounded-full bg-primary animate-pulse" />
             <h1 className="text-sm font-black text-foreground uppercase tracking-[0.2em] flex items-center gap-2">
-              VORA <span className="text-muted-foreground/30 font-light">—</span>
+              VORA <span className="text-muted-foreground/30 font-light">·</span>
               <span className="text-muted-foreground font-semibold normal-case tracking-tight text-xs">Assistente pessoal de vendas</span>
             </h1>
           </div>

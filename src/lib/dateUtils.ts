@@ -1,72 +1,70 @@
 /**
- * 🔥 TIMEZONE AWARE: Funções para trabalhar com datas no timezone correto
- * Evita pedir dados do futuro quando estamos em horário próximo à meia-noite
+ * Datas do Vora: o "dia" é sempre o dia em São Paulo, nunca o dia em UTC.
+ * Datas puras trafegam como texto "AAAA-MM-DD"; nada aqui depende do fuso do aparelho.
  */
 
-/**
- * Obtém a data de hoje no timezone do Brasil (America/Sao_Paulo)
- * Garante que não estamos pedindo dados do futuro quando já passou da meia-noite em UTC
- */
-export function getTodayInBrazil(): Date {
-  try {
-    // Usar Intl.DateTimeFormat para obter a data no timezone do Brasil
-    const now = new Date();
-    const formatter = new Intl.DateTimeFormat('en-US', {
-      timeZone: 'America/Sao_Paulo',
-      year: 'numeric',
-      month: '2-digit',
-      day: '2-digit',
-    });
-    
-    const parts = formatter.formatToParts(now);
-    
-    // Construir a data no timezone do Brasil (meia-noite local)
-    const year = parseInt(parts.find(p => p.type === 'year')?.value || '0');
-    const month = parseInt(parts.find(p => p.type === 'month')?.value || '0') - 1; // month é 0-indexed
-    const day = parseInt(parts.find(p => p.type === 'day')?.value || '0');
-    
-    return new Date(year, month, day);
-  } catch (error) {
-    // Fallback: usar data local se Intl falhar
-    console.warn('Erro ao obter data do Brasil, usando data local:', error);
-    const now = new Date();
-    return new Date(now.getFullYear(), now.getMonth(), now.getDate());
-  }
-}
+const FUSO_BRASIL = "America/Sao_Paulo";
 
-/**
- * Formata uma data como string YYYY-MM-DD no timezone do Brasil
- */
-export function formatDateInBrazil(date: Date): string {
-  try {
-    const formatter = new Intl.DateTimeFormat('en-US', {
-      timeZone: 'America/Sao_Paulo',
-      year: 'numeric',
-      month: '2-digit',
-      day: '2-digit',
-    });
-    
-    const parts = formatter.formatToParts(date);
-    
-    const year = parts.find(p => p.type === 'year')?.value || '0';
-    const month = parts.find(p => p.type === 'month')?.value || '0';
-    const day = parts.find(p => p.type === 'day')?.value || '0';
-    
-    return `${year}-${month}-${day}`;
-  } catch (error) {
-    // Fallback: usar formatação local se Intl falhar
-    console.warn('Erro ao formatar data do Brasil, usando formatação local:', error);
-    const year = date.getFullYear();
-    const month = String(date.getMonth() + 1).padStart(2, '0');
-    const day = String(date.getDate()).padStart(2, '0');
-    return `${year}-${month}-${day}`;
-  }
-}
+// O locale en-CA formata como AAAA-MM-DD, que é o formato que o banco usa para data pura.
+const formatadorDiaBrasil = new Intl.DateTimeFormat("en-CA", {
+    timeZone: FUSO_BRASIL,
+    year: "numeric",
+    month: "2-digit",
+    day: "2-digit",
+});
 
-/**
- * Obtém a string de hoje no formato YYYY-MM-DD no timezone do Brasil
- */
+/** Dia de hoje em São Paulo, no formato AAAA-MM-DD. Única fonte de "hoje" do front. */
 export function getTodayStringInBrazil(): string {
-  return formatDateInBrazil(getTodayInBrazil());
+    return formatadorDiaBrasil.format(new Date());
 }
 
+/**
+ * Converte uma data do banco para o dia em São Paulo (AAAA-MM-DD).
+ * Data pura passa direto; data com hora é convertida para o fuso do Brasil.
+ */
+export function toBrazilDay(value: string | null | undefined): string {
+    if (!value) return "";
+    if (!value.includes("T") && !value.includes(" ")) return value.slice(0, 10);
+    const instante = new Date(value);
+    return isNaN(instante.getTime()) ? "" : formatadorDiaBrasil.format(instante);
+}
+
+/** Soma (ou subtrai) dias corridos a uma data pura AAAA-MM-DD. */
+export function addDays(day: string, amount: number): string {
+    const [ano, mes, dia] = day.split("-").map(Number);
+    const resultado = new Date(Date.UTC(ano, mes - 1, dia + amount));
+    return resultado.toISOString().slice(0, 10);
+}
+
+/** Primeiro dia do mês de uma data pura AAAA-MM-DD. */
+export function startOfMonth(day: string): string {
+    return `${day.slice(0, 8)}01`;
+}
+
+const formatadorHoraBrasil = new Intl.DateTimeFormat("en-GB", {
+    timeZone: FUSO_BRASIL,
+    hour: "2-digit",
+    minute: "2-digit",
+    second: "2-digit",
+    hour12: false,
+});
+
+/**
+ * Transforma o dia escolhido no formulário em data com hora para o banco.
+ * Sempre sai com o fuso de Brasília (-03:00) escrito, porque o banco tira o dia
+ * do caixa direto deste texto: em UTC, uma venda das 23h cairia no dia seguinte.
+ * Se for hoje, usa a hora atual (mantém a ordem das vendas do dia); se for outro
+ * dia, usa o meio-dia.
+ */
+export function brazilDayToTimestamp(day: string): string {
+    const hora = day === getTodayStringInBrazil() ? formatadorHoraBrasil.format(new Date()) : "12:00:00";
+    return `${day}T${hora}-03:00`;
+}
+
+/** Formata data do banco (pura ou com hora) como dd/mm/aaaa, no dia de São Paulo. */
+export function formatDateBR(value: string | null | undefined): string {
+    const dia = toBrazilDay(value);
+    if (!/^\d{4}-\d{2}-\d{2}$/.test(dia)) return value ? "Data inválida" : "";
+    const [ano, mes, diaDoMes] = dia.split("-");
+    return `${diaDoMes}/${mes}/${ano}`;
+}

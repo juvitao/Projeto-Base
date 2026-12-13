@@ -8,6 +8,7 @@ import {
 } from "@/components/ui/dialog";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
+import { MoneyInput } from "@/components/shared/MoneyInput";
 import { Label } from "@/components/ui/label";
 import { Textarea } from "@/components/ui/textarea";
 import {
@@ -19,6 +20,8 @@ import {
 } from "@/components/ui/select";
 import { Loader2 } from "lucide-react";
 import { RECEIVABLE_STATUSES } from "@/lib/financial-utils";
+import { receivableSchema, type ReceivableFormData } from "@/lib/schemas/receivable";
+import { primeiraMensagem } from "@/lib/schemas/common";
 import type { Database } from "@/integrations/supabase/types";
 
 type Receivable = Database["public"]["Tables"]["vora_receivables"]["Row"];
@@ -26,7 +29,7 @@ type Receivable = Database["public"]["Tables"]["vora_receivables"]["Row"];
 interface Props {
     open: boolean;
     onClose: () => void;
-    onSave: (data: any) => Promise<void>;
+    onSave: (data: ReceivableFormData) => Promise<void>;
     editData?: Receivable | null;
 }
 
@@ -34,23 +37,25 @@ export function ReceivableFormDialog({ open, onClose, onSave, editData }: Props)
     const [isSubmitting, setIsSubmitting] = useState(false);
     const [clientName, setClientName] = useState("");
     const [products, setProducts] = useState("");
-    const [amountDue, setAmountDue] = useState("");
+    const [amountDue, setAmountDue] = useState<number | null>(null);
+    const [formError, setFormError] = useState<string | null>(null);
     const [dueDate, setDueDate] = useState("");
     const [status, setStatus] = useState("pending");
     const [notes, setNotes] = useState("");
 
     useEffect(() => {
+        setFormError(null);
         if (editData) {
             setClientName(editData.client_name);
             setProducts(editData.products ?? "");
-            setAmountDue(String(editData.amount_due));
+            setAmountDue(Number(editData.amount_due));
             setDueDate(editData.due_date);
             setStatus(editData.status);
             setNotes(editData.notes ?? "");
         } else {
             setClientName("");
             setProducts("");
-            setAmountDue("");
+            setAmountDue(null);
             setDueDate("");
             setStatus("pending");
             setNotes("");
@@ -58,17 +63,22 @@ export function ReceivableFormDialog({ open, onClose, onSave, editData }: Props)
     }, [editData, open]);
 
     const handleSubmit = async () => {
-        if (!clientName || !amountDue || !dueDate) return;
+        const parsed = receivableSchema.safeParse({
+            client_name: clientName,
+            products: products || null,
+            amount_due: amountDue ?? undefined,
+            due_date: dueDate,
+            status,
+            notes: notes || null,
+        });
+        if (!parsed.success) {
+            setFormError(primeiraMensagem(parsed.error));
+            return;
+        }
+        setFormError(null);
         setIsSubmitting(true);
         try {
-            await onSave({
-                client_name: clientName,
-                products: products || null,
-                amount_due: parseFloat(amountDue),
-                due_date: dueDate,
-                status,
-                notes: notes || null,
-            });
+            await onSave(parsed.data);
             onClose();
         } finally {
             setIsSubmitting(false);
@@ -107,15 +117,7 @@ export function ReceivableFormDialog({ open, onClose, onSave, editData }: Props)
                     <div className="grid grid-cols-2 gap-3">
                         <div className="space-y-2">
                             <Label>Valor Devido (R$) *</Label>
-                            <Input
-                                type="number"
-                                step="0.01"
-                                min="0.01"
-                                placeholder="0,00"
-                                value={amountDue}
-                                onChange={(e) => setAmountDue(e.target.value)}
-                                required
-                            />
+                            <MoneyInput value={amountDue} onChange={setAmountDue} required />
                         </div>
                         <div className="space-y-2">
                             <Label>Vencimento *</Label>
@@ -155,6 +157,7 @@ export function ReceivableFormDialog({ open, onClose, onSave, editData }: Props)
                             rows={2}
                         />
                     </div>
+                    {formError && <p role="alert" className="text-sm text-destructive">{formError}</p>}
                 </div>
 
                 <DialogFooter>
@@ -163,7 +166,7 @@ export function ReceivableFormDialog({ open, onClose, onSave, editData }: Props)
                     </Button>
                     <Button
                         onClick={handleSubmit}
-                        disabled={isSubmitting || !clientName || !amountDue || !dueDate}
+                        disabled={isSubmitting}
                     >
                         {isSubmitting && <Loader2 className="mr-2 h-4 w-4 animate-spin" />}
                         {editData ? "Salvar" : "Registrar"}

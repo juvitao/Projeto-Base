@@ -69,7 +69,7 @@ export const AuthProvider = ({ children }: { children: React.ReactNode }) => {
                 .from("vora_profiles")
                 .select("*")
                 .eq("user_id", userId)
-                .single();
+                .maybeSingle();
 
             if (prof) {
                 setProfile(prof as unknown as VoraProfile);

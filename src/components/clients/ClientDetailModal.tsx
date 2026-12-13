@@ -1,4 +1,4 @@
-import { useState, useEffect, useMemo } from "react";
+import { useState, useEffect, useMemo, useCallback } from "react";
 import {
     Dialog,
     DialogContent,
@@ -29,10 +29,16 @@ import {
 import { supabase } from "@/integrations/supabase/client";
 import { useToast } from "@/hooks/use-toast";
 import { formatBRL } from "@/lib/financial-utils";
+import { formatDateBR } from "@/lib/dateUtils";
+import { traduzErro } from "@/lib/errors";
+import { LoadError } from "@/components/shared/LoadError";
+import { ConfirmDeleteDialog } from "@/components/shared/ConfirmDeleteDialog";
 
 interface ClientDetailModalProps {
     clientId: string | null;
     onClose: () => void;
+    /** Chamado depois que a cliente foi excluída, para a lista se atualizar. */
+    onDeleted: () => void;
 }
 
 interface ClientFull {
@@ -78,80 +84,97 @@ const STATUS_CONFIG: Record<string, { label: string; color: string; icon: typeof
     overdue: { label: "Vencida", color: "text-red-500 bg-red-500/10", icon: AlertTriangle },
 };
 
-export function ClientDetailModal({ clientId, onClose }: ClientDetailModalProps) {
+export function ClientDetailModal({ clientId, onClose, onDeleted }: ClientDetailModalProps) {
     const { toast } = useToast();
     const [client, setClient] = useState<ClientFull | null>(null);
     const [sales, setSales] = useState<SaleDetail[]>([]);
     const [receivables, setReceivables] = useState<ReceivableDetail[]>([]);
     const [isLoading, setIsLoading] = useState(true);
+    const [loadError, setLoadError] = useState<string | null>(null);
+    const [confirmDeleteOpen, setConfirmDeleteOpen] = useState(false);
     const [notes, setNotes] = useState("");
     const [isSavingNotes, setIsSavingNotes] = useState(false);
 
-    useEffect(() => {
+    const load = useCallback(async () => {
         if (!clientId) return;
         setIsLoading(true);
+        try {
+            const { data: clientData, error: erroCliente } = await supabase
+                .from("vora_clients")
+                .select("*")
+                .eq("id", clientId)
+                .maybeSingle();
+            if (erroCliente) throw erroCliente;
+            // "notes" existe no banco mas não nos tipos gerados (desatualizados)
+            const clienteCompleto = clientData as ClientFull | null;
+            setClient(clienteCompleto);
+            setNotes(clienteCompleto?.notes || "");
 
-        const load = async () => {
-            try {
-                const { data: clientData } = await supabase
-                    .from("vora_clients")
-                    .select("*")
-                    .eq("id", clientId)
-                    .single();
-                setClient(clientData);
-                setNotes((clientData as any)?.notes || "");
+            const { data: salesData, error: erroVendas } = await supabase
+                .from("vora_sales")
+                .select("*")
+                .eq("client_id", clientId)
+                .order("sale_date", { ascending: false });
+            if (erroVendas) throw erroVendas;
 
-                const { data: salesData } = await supabase
-                    .from("vora_sales")
-                    .select("*")
-                    .eq("client_id", clientId)
-                    .order("sale_date", { ascending: false });
-
-                const salesWithItems: SaleDetail[] = [];
-                for (const sale of salesData ?? []) {
-                    const { data: items } = await supabase
-                        .from("vora_sale_items")
-                        .select("name, quantity, unit_price")
-                        .eq("sale_id", sale.id);
-                    salesWithItems.push({
-                        id: sale.id,
-                        sale_date: sale.sale_date,
-                        total_amount: Number(sale.total_amount || 0),
-                        payment_method: sale.payment_method || "—",
-                        paid: !!sale.paid,
-                        items: items ?? [],
-                    });
-                }
-                setSales(salesWithItems);
-
-                const saleIds = (salesData ?? []).map(s => s.id);
-                if (saleIds.length > 0) {
-                    const { data: recvData } = await supabase
-                        .from("vora_receivables")
-                        .select("*")
-                        .in("sale_id", saleIds)
-                        .order("due_date", { ascending: true });
-                    setReceivables((recvData ?? []).map((r, idx) => ({
-                        id: r.id,
-                        sale_id: r.sale_id!,
-                        installment_number: idx + 1,
-                        amount_due: Number(r.amount_due),
-                        amount_paid: Number(r.amount_paid),
-                        due_date: r.due_date,
-                        status: r.status || "pending",
-                    })));
-                } else {
-                    setReceivables([]);
-                }
-            } catch {
-                // silent
-            } finally {
-                setIsLoading(false);
+            const saleIds = (salesData ?? []).map(s => s.id);
+            if (saleIds.length === 0) {
+                setSales([]);
+                setReceivables([]);
+                setLoadError(null);
+                return;
             }
-        };
 
-        load();
+            // Itens e parcelas de todas as vendas, uma consulta para cada
+            const [itemsRes, recvRes] = await Promise.all([
+                supabase.from("vora_sale_items").select("sale_id, name, quantity, unit_price").in("sale_id", saleIds),
+                supabase.from("vora_receivables").select("*").in("sale_id", saleIds).order("due_date", { ascending: true }),
+            ]);
+            if (itemsRes.error) throw itemsRes.error;
+            if (recvRes.error) throw recvRes.error;
+
+            setSales((salesData ?? []).map(sale => ({
+                id: sale.id,
+                sale_date: sale.sale_date,
+                total_amount: Number(sale.total_amount || 0),
+                payment_method: sale.payment_method || "",
+                paid: !!sale.paid,
+                items: (itemsRes.data ?? []).filter(i => i.sale_id === sale.id),
+            })));
+            setReceivables((recvRes.data ?? []).map((r, idx) => ({
+                id: r.id,
+                sale_id: r.sale_id!,
+                installment_number: idx + 1,
+                amount_due: Number(r.amount_due),
+                amount_paid: Number(r.amount_paid),
+                due_date: r.due_date,
+                status: r.status || "pending",
+            })));
+            setLoadError(null);
+        } catch (err) {
+            setLoadError(traduzErro(err));
+        } finally {
+            setIsLoading(false);
+        }
     }, [clientId]);
+
+    useEffect(() => {
+        load();
+    }, [load]);
+
+    const handleDelete = async () => {
+        if (!clientId) return;
+        setConfirmDeleteOpen(false);
+        try {
+            const { error } = await supabase.from("vora_clients").delete().eq("id", clientId);
+            if (error) throw error;
+            toast({ title: "Cliente excluída!" });
+            onClose();
+            onDeleted();
+        } catch (err) {
+            toast({ title: "A cliente não foi excluída", description: traduzErro(err), variant: "destructive" });
+        }
+    };
 
     const handleSaveNotes = async () => {
         if (!clientId) return;
@@ -163,8 +186,8 @@ export function ClientDetailModal({ clientId, onClose }: ClientDetailModalProps)
                 .eq("id", clientId);
             if (error) throw error;
             toast({ title: "Notas salvas!" });
-        } catch (err: any) {
-            toast({ title: "Erro ao salvar", description: err.message, variant: "destructive" });
+        } catch (err) {
+            toast({ title: "A anotação não foi salva", description: traduzErro(err), variant: "destructive" });
         } finally {
             setIsSavingNotes(false);
         }
@@ -184,18 +207,20 @@ export function ClientDetailModal({ clientId, onClose }: ClientDetailModalProps)
         return { totalPurchased, totalPaid, totalPending, totalOverdue, paidReceivables, pendingReceivables, overdueReceivables };
     }, [sales, receivables]);
 
-    const formatDate = (d: string) => {
-        if (!d) return "—";
-        const parts = d.split("-");
-        return parts.length === 3 ? `${parts[2]}/${parts[1]}/${parts[0]}` : d;
-    };
-
     return (
         <Dialog open={!!clientId} onOpenChange={(v) => !v && onClose()}>
             <DialogContent className="sm:max-w-3xl max-h-[92vh] p-0 gap-0 overflow-hidden">
                 {isLoading ? (
                     <div className="flex items-center justify-center h-64">
+                        <DialogTitle className="sr-only">Carregando cliente</DialogTitle>
                         <Loader2 className="w-8 h-8 animate-spin text-primary" />
+                    </div>
+                ) : loadError ? (
+                    <div className="p-6">
+                        <DialogHeader className="sr-only">
+                            <DialogTitle>Cliente</DialogTitle>
+                        </DialogHeader>
+                        <LoadError what="os dados da cliente" message={loadError} onRetry={load} />
                     </div>
                 ) : client ? (
                     <>
@@ -211,26 +236,15 @@ export function ClientDetailModal({ clientId, onClose }: ClientDetailModalProps)
                                         {client.phone && <span className="flex items-center gap-1"><Phone className="w-3 h-3" />{client.phone}</span>}
                                         {client.email && <span className="flex items-center gap-1"><Mail className="w-3 h-3" />{client.email}</span>}
                                         {client.address && <span className="flex items-center gap-1"><MapPin className="w-3 h-3" />{client.address}</span>}
-                                        {client.created_at && <span className="flex items-center gap-1"><Calendar className="w-3 h-3" />Desde {formatDate(client.created_at.split("T")[0])}</span>}
+                                        {client.created_at && <span className="flex items-center gap-1"><Calendar className="w-3 h-3" />Desde {formatDateBR(client.created_at)}</span>}
                                     </div>
                                 </div>
-                                <Button 
-                                    variant="ghost" 
-                                    size="icon" 
-                                    className="h-8 w-8 text-destructive shrink-0 mr-6" 
-                                    onClick={async () => {
-                                        if (window.confirm("Tem certeza que deseja excluir este cliente? Todas as vendas associadas podem ser afetadas.")) {
-                                            try {
-                                                const { error } = await supabase.from("vora_clients").delete().eq("id", client.id);
-                                                if (error) throw error;
-                                                toast({ title: "Cliente excluído com sucesso!" });
-                                                onClose();
-                                                window.location.reload(); // Quick refresh
-                                            } catch (err: any) {
-                                                toast({ title: "Erro ao excluir", description: err.message, variant: "destructive" });
-                                            }
-                                        }
-                                    }}
+                                <Button
+                                    variant="ghost"
+                                    size="icon"
+                                    className="h-8 w-8 text-destructive shrink-0 mr-6 active:scale-90 transition-transform"
+                                    title="Excluir cliente"
+                                    onClick={() => setConfirmDeleteOpen(true)}
                                 >
                                     <Trash2 className="w-4 h-4" />
                                 </Button>
@@ -292,7 +306,7 @@ export function ClientDetailModal({ clientId, onClose }: ClientDetailModalProps)
                                                     <div className="flex items-center justify-between">
                                                         <div className="flex items-center gap-2">
                                                             <Calendar className="w-3 h-3 text-muted-foreground" />
-                                                            <span className="text-xs font-medium">{formatDate(sale.sale_date)}</span>
+                                                            <span className="text-xs font-medium">{formatDateBR(sale.sale_date)}</span>
                                                             <Badge variant="outline" className="text-[10px] h-5 px-1.5">
                                                                 {PAYMENT_LABELS[sale.payment_method] ?? sale.payment_method}
                                                             </Badge>
@@ -339,7 +353,7 @@ export function ClientDetailModal({ clientId, onClose }: ClientDetailModalProps)
                                                                 <Icon className={`w-3.5 h-3.5 shrink-0 ${cfg.color.split(" ")[0]}`} />
                                                                 <div>
                                                                     <p className="text-xs font-medium">Parcela {recv.installment_number}</p>
-                                                                    <p className="text-[10px] text-muted-foreground">Vence: {formatDate(recv.due_date)}</p>
+                                                                    <p className="text-[10px] text-muted-foreground">Vence: {formatDateBR(recv.due_date)}</p>
                                                                 </div>
                                                             </div>
                                                             <div className="text-right shrink-0">
@@ -385,6 +399,17 @@ export function ClientDetailModal({ clientId, onClose }: ClientDetailModalProps)
                     <div className="p-6 text-center text-muted-foreground">Cliente não encontrado.</div>
                 )}
             </DialogContent>
+
+            <ConfirmDeleteDialog
+                open={confirmDeleteOpen}
+                title={`Excluir ${client?.name ?? "esta cliente"}?`}
+                description={sales.length > 0
+                    ? `Ela tem ${sales.length} venda(s) no histórico, que são apagadas junto com as parcelas. Não dá para desfazer.`
+                    : "O cadastro some da sua lista de clientes. Não dá para desfazer."}
+                confirmLabel="Excluir cliente"
+                onCancel={() => setConfirmDeleteOpen(false)}
+                onConfirm={handleDelete}
+            />
         </Dialog>
     );
 }

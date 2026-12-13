@@ -8,6 +8,7 @@ import {
 } from "@/components/ui/dialog";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
+import { MoneyInput } from "@/components/shared/MoneyInput";
 import { Label } from "@/components/ui/label";
 import { Textarea } from "@/components/ui/textarea";
 import {
@@ -26,6 +27,9 @@ import {
     calculateNetAmount,
     formatBRL,
 } from "@/lib/financial-utils";
+import { getTodayStringInBrazil } from "@/lib/dateUtils";
+import { entrySchema, type EntryFormData } from "@/lib/schemas/entry";
+import { primeiraMensagem } from "@/lib/schemas/common";
 import type { Database } from "@/integrations/supabase/types";
 
 type FinancialEntry = Database["public"]["Tables"]["vora_financial_entries"]["Row"];
@@ -33,53 +37,60 @@ type FinancialEntry = Database["public"]["Tables"]["vora_financial_entries"]["Ro
 interface Props {
     open: boolean;
     onClose: () => void;
-    onSave: (data: any) => Promise<void>;
+    onSave: (data: EntryFormData) => Promise<void>;
     type: "income" | "expense";
     editData?: FinancialEntry | null;
 }
 
 export function EntryFormDialog({ open, onClose, onSave, type, editData }: Props) {
     const [isSubmitting, setIsSubmitting] = useState(false);
-    const [amount, setAmount] = useState("");
+    const [amount, setAmount] = useState<number | null>(null);
+    const [formError, setFormError] = useState<string | null>(null);
     const [category, setCategory] = useState("");
     const [description, setDescription] = useState("");
     const [paymentMethod, setPaymentMethod] = useState("dinheiro");
-    const [entryDate, setEntryDate] = useState(new Date().toISOString().split("T")[0]);
+    const [entryDate, setEntryDate] = useState(getTodayStringInBrazil);
 
     const categories = type === "income" ? INCOME_CATEGORIES : EXPENSE_CATEGORIES;
     const feePercent = type === "income" ? (DEFAULT_CARD_FEES[paymentMethod] ?? 0) : 0;
-    const numericAmount = parseFloat(amount) || 0;
+    const numericAmount = amount ?? 0;
     const netAmount = calculateNetAmount(numericAmount, feePercent);
 
     useEffect(() => {
+        setFormError(null);
         if (editData) {
-            setAmount(String(editData.amount));
+            setAmount(Number(editData.amount));
             setCategory(editData.category);
             setDescription(editData.description ?? "");
             setPaymentMethod(editData.payment_method ?? "dinheiro");
             setEntryDate(editData.entry_date);
         } else {
-            setAmount("");
+            setAmount(null);
             setCategory("");
             setDescription("");
             setPaymentMethod("dinheiro");
-            setEntryDate(new Date().toISOString().split("T")[0]);
+            setEntryDate(getTodayStringInBrazil());
         }
     }, [editData, open]);
 
     const handleSubmit = async () => {
-        if (!amount || !category) return;
+        const parsed = entrySchema.safeParse({
+            type,
+            amount: amount ?? undefined,
+            category,
+            description: description || null,
+            payment_method: type === "income" ? paymentMethod : null,
+            card_fee_percent: feePercent,
+            entry_date: entryDate,
+        });
+        if (!parsed.success) {
+            setFormError(primeiraMensagem(parsed.error));
+            return;
+        }
+        setFormError(null);
         setIsSubmitting(true);
         try {
-            await onSave({
-                type,
-                amount: numericAmount,
-                category,
-                description: description || null,
-                payment_method: type === "income" ? paymentMethod : null,
-                card_fee_percent: feePercent,
-                entry_date: entryDate,
-            });
+            await onSave(parsed.data);
             onClose();
         } finally {
             setIsSubmitting(false);
@@ -99,15 +110,7 @@ export function EntryFormDialog({ open, onClose, onSave, type, editData }: Props
                     {/* Valor */}
                     <div className="space-y-2">
                         <Label>Valor (R$) *</Label>
-                        <Input
-                            type="number"
-                            step="0.01"
-                            min="0.01"
-                            placeholder="0,00"
-                            value={amount}
-                            onChange={(e) => setAmount(e.target.value)}
-                            required
-                        />
+                        <MoneyInput value={amount} onChange={setAmount} required />
                     </div>
 
                     {/* Categoria */}
@@ -176,6 +179,7 @@ export function EntryFormDialog({ open, onClose, onSave, type, editData }: Props
                             rows={2}
                         />
                     </div>
+                    {formError && <p role="alert" className="text-sm text-destructive">{formError}</p>}
                 </div>
 
                 <DialogFooter>
@@ -184,7 +188,7 @@ export function EntryFormDialog({ open, onClose, onSave, type, editData }: Props
                     </Button>
                     <Button
                         onClick={handleSubmit}
-                        disabled={isSubmitting || !amount || !category}
+                        disabled={isSubmitting}
                     >
                         {isSubmitting && <Loader2 className="mr-2 h-4 w-4 animate-spin" />}
                         {editData ? "Salvar" : "Registrar"}

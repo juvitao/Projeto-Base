@@ -2,6 +2,7 @@ import { useState, useEffect, useCallback } from "react";
 import { supabase } from "@/integrations/supabase/client";
 import { useAuth } from "@/contexts/AuthContext";
 import { useToast } from "@/hooks/use-toast";
+import { traduzErro } from "@/lib/errors";
 import { calculateNetAmount } from "@/lib/financial-utils";
 import type { Database } from "@/integrations/supabase/types";
 
@@ -18,6 +19,7 @@ export function useFinancialEntries(options?: UseFinancialEntriesOptions) {
     const { toast } = useToast();
     const [entries, setEntries] = useState<FinancialEntry[]>([]);
     const [isLoading, setIsLoading] = useState(true);
+    const [error, setError] = useState<string | null>(null);
 
     const fetchEntries = useCallback(async () => {
         if (!user) return;
@@ -36,8 +38,9 @@ export function useFinancialEntries(options?: UseFinancialEntriesOptions) {
             const { data, error } = await query;
             if (error) throw error;
             setEntries(data ?? []);
-        } catch (err: any) {
-            toast({ title: "Erro ao carregar lançamentos", description: err.message, variant: "destructive" });
+            setError(null);
+        } catch (err) {
+            setError(traduzErro(err));
         } finally {
             setIsLoading(false);
         }
@@ -59,8 +62,8 @@ export function useFinancialEntries(options?: UseFinancialEntriesOptions) {
             if (error) throw error;
             toast({ title: "Lançamento registrado!" });
             fetchEntries();
-        } catch (err: any) {
-            toast({ title: "Erro ao registrar", description: err.message, variant: "destructive" });
+        } catch (err) {
+            toast({ title: "O lançamento não foi registrado", description: traduzErro(err), variant: "destructive" });
         }
     };
 
@@ -76,8 +79,8 @@ export function useFinancialEntries(options?: UseFinancialEntriesOptions) {
             if (error) throw error;
             toast({ title: "Lançamento atualizado!" });
             fetchEntries();
-        } catch (err: any) {
-            toast({ title: "Erro ao atualizar", description: err.message, variant: "destructive" });
+        } catch (err) {
+            toast({ title: "O lançamento não foi atualizado", description: traduzErro(err), variant: "destructive" });
         }
     };
 
@@ -90,10 +93,10 @@ export function useFinancialEntries(options?: UseFinancialEntriesOptions) {
             if (error) throw error;
             toast({ title: "Lançamento excluído!" });
             fetchEntries();
-        } catch (err: any) {
-            toast({ title: "Erro ao excluir", description: err.message, variant: "destructive" });
+        } catch (err) {
+            toast({ title: "O lançamento não foi excluído", description: traduzErro(err), variant: "destructive" });
         }
     };
 
-    return { entries, isLoading, fetchEntries, createEntry, updateEntry, deleteEntry };
+    return { entries, isLoading, error, fetchEntries, createEntry, updateEntry, deleteEntry };
 }

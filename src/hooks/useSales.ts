@@ -2,6 +2,8 @@ import { useState, useEffect, useCallback } from "react";
 import { supabase } from "@/integrations/supabase/client";
 import { useAuth } from "@/contexts/AuthContext";
 import { useToast } from "@/hooks/use-toast";
+import { traduzErro } from "@/lib/errors";
+import type { CreateSalePayload } from "@/lib/schemas/sale";
 import type { Database } from "@/integrations/supabase/types";
 
 type Sale = Database["public"]["Tables"]["vora_sales"]["Row"];
@@ -13,33 +15,12 @@ export interface SaleWithDetails extends Sale {
     items?: SaleItem[];
 }
 
-export interface CreateSalePayload {
-    client_id: string;
-    sale_date: string;
-    payment_method: string;
-    discount: number;
-    total_amount: number;
-    installments: number;
-    first_installment_date: string;
-    items: {
-        product_id: string | null;
-        inventory_id: string | null;
-        name: string;
-        quantity: number;
-        unit_price: number;
-        needs_ordering: boolean;
-    }[];
-    receivables: {
-        amount_due: number;
-        due_date: string;
-    }[];
-}
-
 export function useSales() {
     const { user } = useAuth();
     const { toast } = useToast();
     const [sales, setSales] = useState<SaleWithDetails[]>([]);
     const [isLoading, setIsLoading] = useState(true);
+    const [error, setError] = useState<string | null>(null);
 
     const fetchSales = useCallback(async () => {
         if (!user) return;
@@ -56,16 +37,17 @@ export function useSales() {
             const allSales = salesData ?? [];
             if (allSales.length === 0) {
                 setSales([]);
-                setIsLoading(false);
+                setError(null);
                 return;
             }
 
             // 2) Batch-fetch all items for all sales in one query
             const saleIds = allSales.map(s => s.id);
-            const { data: allItems } = await supabase
+            const { data: allItems, error: erroItens } = await supabase
                 .from("vora_sale_items")
                 .select("*")
                 .in("sale_id", saleIds);
+            if (erroItens) throw erroItens;
 
             const itemsBySale = new Map<string, SaleItem[]>();
             (allItems ?? []).forEach(item => {
@@ -82,8 +64,9 @@ export function useSales() {
             }));
 
             setSales(salesWithDetails);
-        } catch (err: any) {
-            toast({ title: "Erro ao carregar vendas", description: err.message, variant: "destructive" });
+            setError(null);
+        } catch (err) {
+            setError(traduzErro(err));
         } finally {
             setIsLoading(false);
         }
@@ -93,7 +76,7 @@ export function useSales() {
         fetchSales();
     }, [fetchSales]);
 
-    const createSale = async (payload: CreateSalePayload) => {
+    const createSale = async (payload: CreateSalePayload): Promise<string | null> => {
         if (!user) return null;
         try {
             const { data, error } = await supabase.rpc("create_sale_with_receivables", {
@@ -112,8 +95,8 @@ export function useSales() {
             toast({ title: "Venda registrada com sucesso!" });
             fetchSales();
             return data;
-        } catch (err: any) {
-            toast({ title: "Erro ao registrar venda", description: err.message, variant: "destructive" });
+        } catch (err) {
+            toast({ title: "A venda não foi registrada", description: traduzErro(err), variant: "destructive" });
             return null;
         }
     };
@@ -130,10 +113,10 @@ export function useSales() {
 
             toast({ title: "Venda excluída e estoque revertido!" });
             fetchSales();
-        } catch (err: any) {
-            toast({ title: "Erro ao excluir", description: err.message, variant: "destructive" });
+        } catch (err) {
+            toast({ title: "A venda não foi excluída", description: traduzErro(err), variant: "destructive" });
         }
     };
 
-    return { sales, isLoading, fetchSales, createSale, deleteSale };
+    return { sales, isLoading, error, fetchSales, createSale, deleteSale };
 }

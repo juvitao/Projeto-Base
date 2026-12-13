@@ -2,6 +2,7 @@ import { useState, useCallback } from "react";
 import { supabase } from "@/integrations/supabase/client";
 import { useAuth } from "@/contexts/AuthContext";
 import { useToast } from "@/hooks/use-toast";
+import { traduzErro } from "@/lib/errors";
 
 /**
  * Linha de revisao apresentada ao usuario antes do commit.
@@ -53,10 +54,10 @@ export function useBulkInventory() {
             const count = (data as unknown as number) ?? items.length;
             toast({ title: `${count} produto(s) adicionado(s) ao estoque!` });
             return count;
-        } catch (err: any) {
+        } catch (err) {
             toast({
-                title: "Erro ao salvar estoque",
-                description: err.message ?? "Tente novamente",
+                title: "O estoque não foi salvo",
+                description: traduzErro(err),
                 variant: "destructive",
             });
             throw err;
@@ -96,10 +97,10 @@ export function useBulkInventory() {
                 cost_price: it.cost_price || 0,
                 _ui: { from: "photo", confidence: (it as any).confidence },
             }));
-        } catch (err: any) {
+        } catch (err) {
             toast({
-                title: "Erro ao analisar foto",
-                description: err.message ?? "Tente novamente",
+                title: "A foto não foi analisada",
+                description: traduzErro(err),
                 variant: "destructive",
             });
             throw err;

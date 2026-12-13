@@ -14,7 +14,9 @@ import {
     CollapsibleTrigger,
 } from "@/components/ui/collapsible";
 import { ChevronDown, ChevronRight, Trash2, Loader2 } from "lucide-react";
-import { formatBRL, formatDateBR } from "@/lib/financial-utils";
+import { formatBRL } from "@/lib/financial-utils";
+import { formatDateBR } from "@/lib/dateUtils";
+import { ConfirmDeleteDialog } from "@/components/shared/ConfirmDeleteDialog";
 import type { SaleWithDetails } from "@/hooks/useSales";
 
 interface Props {
@@ -48,7 +50,7 @@ function PaymentBadge({ method }: { method: string }) {
     );
 }
 
-function SaleRow({ sale, onDelete }: { sale: SaleWithDetails; onDelete: (id: string) => void }) {
+function SaleRow({ sale, onAskDelete }: { sale: SaleWithDetails; onAskDelete: (sale: SaleWithDetails) => void }) {
     const [open, setOpen] = useState(false);
     const total = sale.total_amount ?? sale.items?.reduce((sum, i) => sum + i.quantity * i.unit_price, 0) ?? 0;
 
@@ -57,7 +59,7 @@ function SaleRow({ sale, onDelete }: { sale: SaleWithDetails; onDelete: (id: str
             <TableRow className="cursor-pointer hover:bg-muted/50" onClick={() => setOpen(!open)}>
                 <TableCell className="w-8">
                     <CollapsibleTrigger asChild>
-                        <button className="p-0.5">
+                        <button className="p-0.5 rounded hover:bg-muted active:scale-90 transition-transform" aria-label={open ? "Fechar itens" : "Ver itens"}>
                             {open ? <ChevronDown className="h-4 w-4" /> : <ChevronRight className="h-4 w-4" />}
                         </button>
                     </CollapsibleTrigger>
@@ -73,7 +75,7 @@ function SaleRow({ sale, onDelete }: { sale: SaleWithDetails; onDelete: (id: str
                     </span>
                 </TableCell>
                 <TableCell>
-                    <Button variant="ghost" size="icon" className="h-7 w-7 text-destructive" onClick={(e) => { e.stopPropagation(); onDelete(sale.id); }}>
+                    <Button variant="ghost" size="icon" className="h-7 w-7 text-destructive active:scale-90 transition-transform" title="Excluir venda" onClick={(e) => { e.stopPropagation(); onAskDelete(sale); }}>
                         <Trash2 className="h-3.5 w-3.5" />
                     </Button>
                 </TableCell>
@@ -107,6 +109,7 @@ function SaleRow({ sale, onDelete }: { sale: SaleWithDetails; onDelete: (id: str
 
 export function SalesTable({ sales, isLoading, onDelete }: Props) {
     const [page, setPage] = useState(0);
+    const [toDelete, setToDelete] = useState<SaleWithDetails | null>(null);
     const totalPages = Math.ceil(sales.length / PAGE_SIZE);
     const paginated = sales.slice(page * PAGE_SIZE, (page + 1) * PAGE_SIZE);
 
@@ -144,7 +147,7 @@ export function SalesTable({ sales, isLoading, onDelete }: Props) {
                     </TableHeader>
                     <TableBody>
                         {paginated.map((sale) => (
-                            <SaleRow key={sale.id} sale={sale} onDelete={onDelete} />
+                            <SaleRow key={sale.id} sale={sale} onAskDelete={setToDelete} />
                         ))}
                     </TableBody>
                 </Table>
@@ -160,6 +163,18 @@ export function SalesTable({ sales, isLoading, onDelete }: Props) {
                     </div>
                 </div>
             )}
+
+            <ConfirmDeleteDialog
+                open={!!toDelete}
+                title={toDelete ? `Excluir a venda #${toDelete.display_id}?` : ""}
+                description={toDelete ? `Venda de ${formatBRL(toDelete.total_amount ?? 0)} para ${toDelete.client?.name ?? "cliente avulsa"}, em ${formatDateBR(toDelete.sale_date)}. Os produtos voltam para o estoque e as parcelas dela são apagadas. Não dá para desfazer.` : ""}
+                confirmLabel="Excluir venda"
+                onCancel={() => setToDelete(null)}
+                onConfirm={() => {
+                    if (toDelete) onDelete(toDelete.id);
+                    setToDelete(null);
+                }}
+            />
         </div>
     );
 }

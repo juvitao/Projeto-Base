@@ -14,6 +14,9 @@ import { useFinancialEntries } from "@/hooks/useFinancialEntries";
 import { useReceivables } from "@/hooks/useReceivables";
 import { useFinancialKPIs } from "@/hooks/useFinancialKPIs";
 
+import { LoadError } from "@/components/shared/LoadError";
+import type { EntryFormData } from "@/lib/schemas/entry";
+import type { ReceivableFormData } from "@/lib/schemas/receivable";
 import type { Database } from "@/integrations/supabase/types";
 
 type FinancialEntry = Database["public"]["Tables"]["vora_financial_entries"]["Row"];
@@ -26,7 +29,7 @@ const Financial = () => {
     const incomeHook = useFinancialEntries({ typeFilter: "income" });
     const expenseHook = useFinancialEntries({ typeFilter: "expense" });
     const receivableHook = useReceivables();
-    const { kpis, isLoading: kpiLoading } = useFinancialKPIs();
+    const { kpis, isLoading: kpiLoading, error: kpiError, refetch: refetchKpis } = useFinancialKPIs();
 
     // Dialog state
     const [incomeDialogOpen, setIncomeDialogOpen] = useState(false);
@@ -40,7 +43,7 @@ const Financial = () => {
     // Handlers: Income
     const openNewIncome = () => { setEditingEntry(null); setEntryDialogType("income"); setIncomeDialogOpen(true); };
     const openEditIncome = (e: FinancialEntry) => { setEditingEntry(e); setEntryDialogType("income"); setIncomeDialogOpen(true); };
-    const handleSaveIncome = async (data: any) => {
+    const handleSaveIncome = async (data: EntryFormData) => {
         if (editingEntry) {
             await incomeHook.updateEntry(editingEntry.id, data);
         } else {
@@ -51,7 +54,7 @@ const Financial = () => {
     // Handlers: Expense
     const openNewExpense = () => { setEditingEntry(null); setEntryDialogType("expense"); setExpenseDialogOpen(true); };
     const openEditExpense = (e: FinancialEntry) => { setEditingEntry(e); setEntryDialogType("expense"); setExpenseDialogOpen(true); };
-    const handleSaveExpense = async (data: any) => {
+    const handleSaveExpense = async (data: EntryFormData) => {
         if (editingEntry) {
             await expenseHook.updateEntry(editingEntry.id, data);
         } else {
@@ -62,7 +65,7 @@ const Financial = () => {
     // Handlers: Receivables
     const openNewReceivable = () => { setEditingReceivable(null); setReceivableDialogOpen(true); };
     const openEditReceivable = (r: Receivable) => { setEditingReceivable(r); setReceivableDialogOpen(true); };
-    const handleSaveReceivable = async (data: any) => {
+    const handleSaveReceivable = async (data: ReceivableFormData) => {
         if (editingReceivable) {
             await receivableHook.updateReceivable(editingReceivable.id, data);
         } else {
@@ -101,7 +104,11 @@ const Financial = () => {
 
                 {/* ======================== VISÃO GERAL ======================== */}
                 <TabsContent value="overview" className="space-y-6">
-                    <FinancialKPICards kpis={kpis} isLoading={kpiLoading} />
+                    {kpiError ? (
+                        <LoadError what="os números do caixa" message={kpiError} onRetry={refetchKpis} />
+                    ) : (
+                        <FinancialKPICards kpis={kpis} isLoading={kpiLoading} />
+                    )}
 
                     <div className="grid gap-4 sm:grid-cols-2">
                         <div className="rounded-xl border p-4 space-y-3">
@@ -114,6 +121,8 @@ const Financial = () => {
                             <EntriesTable
                                 entries={incomeHook.entries.slice(0, 5)}
                                 isLoading={incomeHook.isLoading}
+                                error={incomeHook.error}
+                                onRetry={incomeHook.fetchEntries}
                                 type="income"
                                 onEdit={openEditIncome}
                                 onDelete={incomeHook.deleteEntry}
@@ -129,6 +138,8 @@ const Financial = () => {
                             <EntriesTable
                                 entries={expenseHook.entries.slice(0, 5)}
                                 isLoading={expenseHook.isLoading}
+                                error={expenseHook.error}
+                                onRetry={expenseHook.fetchEntries}
                                 type="expense"
                                 onEdit={openEditExpense}
                                 onDelete={expenseHook.deleteEntry}
@@ -148,6 +159,8 @@ const Financial = () => {
                     <EntriesTable
                         entries={incomeHook.entries}
                         isLoading={incomeHook.isLoading}
+                        error={incomeHook.error}
+                        onRetry={incomeHook.fetchEntries}
                         type="income"
                         onEdit={openEditIncome}
                         onDelete={incomeHook.deleteEntry}
@@ -165,6 +178,8 @@ const Financial = () => {
                     <EntriesTable
                         entries={expenseHook.entries}
                         isLoading={expenseHook.isLoading}
+                        error={expenseHook.error}
+                        onRetry={expenseHook.fetchEntries}
                         type="expense"
                         onEdit={openEditExpense}
                         onDelete={expenseHook.deleteEntry}
@@ -187,6 +202,8 @@ const Financial = () => {
                     <ReceivablesTable
                         receivables={receivableHook.receivables}
                         isLoading={receivableHook.isLoading}
+                        error={receivableHook.error}
+                        onRetry={receivableHook.fetchReceivables}
                         onEdit={openEditReceivable}
                         onDelete={receivableHook.deleteReceivable}
                         onMarkPaid={receivableHook.markAsPaid}

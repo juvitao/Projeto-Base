@@ -19,7 +19,12 @@ import {
     CommandList,
 } from "@/components/ui/command";
 import { Loader2, Plus, Search, ChevronsUpDown, Check } from "lucide-react";
-import { useBrands, useMasterProducts } from "@/hooks/useInventory";
+import { useBrands, createMasterProduct } from "@/hooks/useInventory";
+import { MoneyInput } from "@/components/shared/MoneyInput";
+import { LoadError } from "@/components/shared/LoadError";
+import { traduzErro } from "@/lib/errors";
+import { stockEntrySchema } from "@/lib/schemas/stockEntry";
+import { primeiraMensagem } from "@/lib/schemas/common";
 import { useToast } from "@/hooks/use-toast";
 import { formatBRL } from "@/lib/financial-utils";
 import { cn } from "@/lib/utils";
@@ -35,9 +40,8 @@ interface Props {
 
 export function AddToInventoryDialog({ open, onClose, onSave }: Props) {
     const { toast } = useToast();
-    const { brands, createBrand } = useBrands();
+    const { brands, error: brandsError, fetchBrands, createBrand } = useBrands();
     const [selectedBrandId, setSelectedBrandId] = useState("");
-    const { createProduct } = useMasterProducts(selectedBrandId);
 
     // Brand combobox state
     const [brandPopoverOpen, setBrandPopoverOpen] = useState(false);
@@ -51,22 +55,21 @@ export function AddToInventoryDialog({ open, onClose, onSave }: Props) {
 
     // Shared fields
     const [quantity, setQuantity] = useState("1");
-    const [salePrice, setSalePrice] = useState("");
+    const [salePrice, setSalePrice] = useState<number | null>(null);
     const [commission, setCommission] = useState("30");
     const [expirationDate, setExpirationDate] = useState("");
     const [isSubmitting, setIsSubmitting] = useState(false);
 
     // Calculated cost
     const calculatedCost = useMemo(() => {
-        const sale = parseFloat(salePrice) || 0;
+        const sale = salePrice ?? 0;
         const comm = parseFloat(commission) || 0;
         if (sale <= 0 || comm <= 0) return 0;
         return sale - (sale * (comm / 100));
     }, [salePrice, commission]);
 
     const projectedProfit = useMemo(() => {
-        const sale = parseFloat(salePrice) || 0;
-        return sale - calculatedCost;
+        return (salePrice ?? 0) - calculatedCost;
     }, [salePrice, calculatedCost]);
 
     // Reset when opening
@@ -78,7 +81,7 @@ export function AddToInventoryDialog({ open, onClose, onSave }: Props) {
             setNewBrandName("");
             setShowNewBrandInput(false);
             setQuantity("1");
-            setSalePrice("");
+            setSalePrice(null);
             setExpirationDate("");
             // Read default commission from Settings (localStorage)
             try {
@@ -105,8 +108,8 @@ export function AddToInventoryDialog({ open, onClose, onSave }: Props) {
             setNewBrandName("");
             setShowNewBrandInput(false);
             toast({ title: `Marca "${brand.name}" criada!` });
-        } catch (err: any) {
-            toast({ title: "Erro ao criar marca", description: err.message, variant: "destructive" });
+        } catch (err) {
+            toast({ title: "A marca não foi criada", description: traduzErro(err), variant: "destructive" });
         } finally {
             setIsCreatingBrand(false);
         }
@@ -114,39 +117,44 @@ export function AddToInventoryDialog({ open, onClose, onSave }: Props) {
 
     // Submit — create the product in master_products then add to inventory
     const handleSubmit = async () => {
-        if (!salePrice || !selectedBrandId) return;
+        const parsed = stockEntrySchema.safeParse({
+            brand_id: selectedBrandId,
+            product_name: directProductName,
+            quantity: Number(quantity),
+            sale_price: salePrice ?? undefined,
+            commission_percent: Number(commission),
+        });
+        if (!parsed.success) {
+            toast({ title: primeiraMensagem(parsed.error), variant: "destructive" });
+            return;
+        }
         setIsSubmitting(true);
         try {
-            if (!directProductName.trim()) {
-                toast({ title: "Digite o nome do produto", variant: "destructive" });
-                setIsSubmitting(false);
-                return;
-            }
-            // Create the product in master_products with is_custom = true
-            const newProduct = await createProduct(
-                selectedBrandId,
-                directProductName.trim(),
+            // Cadastra o produto no catálogo particular e depois lança no estoque
+            const newProduct = await createMasterProduct(
+                parsed.data.brand_id,
+                parsed.data.product_name,
                 directCategory.trim() || undefined,
-                parseFloat(salePrice) || undefined
+                parsed.data.sale_price
             );
 
             await onSave(
                 newProduct.id,
-                parseInt(quantity) || 1,
+                parsed.data.quantity,
                 Math.round(calculatedCost * 100) / 100,
-                parseFloat(salePrice) || 0,
+                parsed.data.sale_price,
                 expirationDate.trim() || null
             );
             onClose();
-        } catch (err: any) {
-            toast({ title: "Erro", description: err.message, variant: "destructive" });
+        } catch (err) {
+            toast({ title: "A entrada não foi registrada", description: traduzErro(err), variant: "destructive" });
         } finally {
             setIsSubmitting(false);
         }
     };
 
     const selectedBrand = brands.find(b => b.id === selectedBrandId);
-    const canSubmit = !!selectedBrandId && !!directProductName.trim() && !!salePrice;
+    const canSubmit = !!selectedBrandId && !!directProductName.trim() && salePrice != null;
 
     return (
         <Dialog open={open} onOpenChange={(v) => !v && onClose()}>
@@ -161,6 +169,7 @@ export function AddToInventoryDialog({ open, onClose, onSave }: Props) {
                     {/* Step 1: Brand — searchable combobox */}
                     <div className="space-y-2">
                         <Label className="text-xs font-bold uppercase tracking-wider text-muted-foreground">1. Marca</Label>
+                        {brandsError && <LoadError what="as marcas" message={brandsError} onRetry={fetchBrands} />}
                         {showNewBrandInput ? (
                             <div className="flex gap-2">
                                 <Input
@@ -281,15 +290,7 @@ export function AddToInventoryDialog({ open, onClose, onSave }: Props) {
                                 </div>
                                 <div className="space-y-1">
                                     <Label className="text-xs">Venda (R$) *</Label>
-                                    <Input
-                                        type="number"
-                                        step="0.01"
-                                        min="0"
-                                        placeholder="0,00"
-                                        value={salePrice}
-                                        onChange={(e) => setSalePrice(e.target.value)}
-                                        className="h-9"
-                                    />
+                                    <MoneyInput value={salePrice} onChange={setSalePrice} className="h-9" />
                                 </div>
                                 <div className="space-y-1">
                                     <Label className="text-xs">Comissão (%)</Label>
@@ -321,11 +322,11 @@ export function AddToInventoryDialog({ open, onClose, onSave }: Props) {
                             </div>
 
                             {/* Live calculation preview */}
-                            {parseFloat(salePrice) > 0 && parseFloat(commission) > 0 && (
+                            {(salePrice ?? 0) > 0 && parseFloat(commission) > 0 && (
                                 <div className="bg-muted/50 rounded-lg p-3 space-y-1.5">
                                     <div className="flex justify-between text-xs">
                                         <span className="text-muted-foreground">Preço de Venda</span>
-                                        <span className="font-medium">{formatBRL(parseFloat(salePrice) || 0)}</span>
+                                        <span className="font-medium">{formatBRL(salePrice ?? 0)}</span>
                                     </div>
                                     <div className="flex justify-between text-xs">
                                         <span className="text-muted-foreground">Comissão ({commission}%)</span>

@@ -12,6 +12,9 @@ import { Label } from "@/components/ui/label";
 import { Loader2 } from "lucide-react";
 import { supabase } from "@/integrations/supabase/client";
 import { useToast } from "@/hooks/use-toast";
+import { traduzErro } from "@/lib/errors";
+import { clientSchema } from "@/lib/schemas/client";
+import { primeiraMensagem } from "@/lib/schemas/common";
 
 interface Props {
     open: boolean;
@@ -26,22 +29,26 @@ export function QuickClientDialog({ open, onClose, onCreated }: Props) {
     const { toast } = useToast();
 
     const handleSubmit = async () => {
-        if (!name || !phone) return;
+        const parsed = clientSchema.pick({ name: true, phone: true }).safeParse({ name, phone });
+        if (!parsed.success) {
+            toast({ title: primeiraMensagem(parsed.error), variant: "destructive" });
+            return;
+        }
         setIsSubmitting(true);
         try {
             const { data, error } = await supabase
                 .from("vora_clients")
-                .insert({ name, phone })
+                .insert(parsed.data)
                 .select()
                 .single();
             if (error) throw error;
-            toast({ title: "Cliente criado!" });
+            toast({ title: "Cliente cadastrada!" });
             onCreated({ id: data.id, name: data.name, phone: data.phone });
             setName("");
             setPhone("");
             onClose();
-        } catch (err: any) {
-            toast({ title: "Erro", description: err.message, variant: "destructive" });
+        } catch (err) {
+            toast({ title: "A cliente não foi cadastrada", description: traduzErro(err), variant: "destructive" });
         } finally {
             setIsSubmitting(false);
         }

@@ -32,10 +32,15 @@ import { Label } from "@/components/ui/label";
 import { useInventory, useBrands, type InventoryWithProduct } from "@/hooks/useInventory";
 import { AddToInventoryDialog } from "@/components/stock/AddToInventoryDialog";
 import { formatBRL } from "@/lib/financial-utils";
+import { MoneyInput } from "@/components/shared/MoneyInput";
+import { LoadError } from "@/components/shared/LoadError";
+import { ConfirmDeleteDialog } from "@/components/shared/ConfirmDeleteDialog";
+import { stockEditSchema } from "@/lib/schemas/stockEntry";
+import { primeiraMensagem } from "@/lib/schemas/common";
 
 const Stock = () => {
     const navigate = useNavigate();
-    const { inventory, isLoading, addToInventory, updateInventory, deleteInventoryItem } = useInventory();
+    const { inventory, isLoading, error, fetchInventory, addToInventory, updateInventory, deleteInventoryItem } = useInventory();
     const { brands } = useBrands();
 
     const [searchQuery, setSearchQuery] = useState("");
@@ -45,23 +50,33 @@ const Stock = () => {
     // Edit modal
     const [editItem, setEditItem] = useState<InventoryWithProduct | null>(null);
     const [editQty, setEditQty] = useState("");
-    const [editCost, setEditCost] = useState("");
-    const [editSale, setEditSale] = useState("");
+    const [editCost, setEditCost] = useState<number | null>(null);
+    const [editSale, setEditSale] = useState<number | null>(null);
+    const [editError, setEditError] = useState<string | null>(null);
+
+    // Exclusão só depois da confirmação
+    const [itemToDelete, setItemToDelete] = useState<InventoryWithProduct | null>(null);
 
     const openEdit = (item: InventoryWithProduct) => {
         setEditItem(item);
         setEditQty(String(item.quantity));
-        setEditCost(String(item.cost_price));
-        setEditSale(String(item.sale_price));
+        setEditCost(Number(item.cost_price));
+        setEditSale(Number(item.sale_price));
+        setEditError(null);
     };
 
     const handleEditSave = async () => {
         if (!editItem) return;
-        await updateInventory(editItem.id, {
-            quantity: parseInt(editQty) || 0,
-            cost_price: parseFloat(editCost) || 0,
-            sale_price: parseFloat(editSale) || 0,
+        const parsed = stockEditSchema.safeParse({
+            quantity: editQty.trim() === "" ? undefined : Number(editQty),
+            cost_price: editCost ?? undefined,
+            sale_price: editSale ?? undefined,
         });
+        if (!parsed.success) {
+            setEditError(primeiraMensagem(parsed.error));
+            return;
+        }
+        await updateInventory(editItem.id, parsed.data);
         setEditItem(null);
     };
 
@@ -111,7 +126,8 @@ const Stock = () => {
                 </div>
             </div>
 
-            {/* KPIs */}
+            {/* KPIs: somem quando a leitura falhou, para zero não passar por número real */}
+            {!error && (
             <div className="grid grid-cols-2 lg:grid-cols-4 gap-4">
                 <Card>
                     <CardContent className="p-4">
@@ -140,6 +156,7 @@ const Stock = () => {
                     </CardContent>
                 </Card>
             </div>
+            )}
 
             {/* FILTERS */}
             <div className="flex flex-col sm:flex-row gap-3">
@@ -161,7 +178,7 @@ const Stock = () => {
                         {brands.map((b) => (
                             <SelectItem key={b.id} value={b.id}>
                                 <span className="flex items-center gap-2">
-                                    <span className="w-2.5 h-2.5 rounded-full" style={{ backgroundColor: b.color }} />
+                                    <span className="w-2.5 h-2.5 rounded-full" style={{ backgroundColor: b.color ?? undefined }} />
                                     {b.name}
                                 </span>
                             </SelectItem>
@@ -172,7 +189,9 @@ const Stock = () => {
 
             {/* PRODUCT GROUPS */}
             <div className="space-y-10">
-                {isLoading ? (
+                {error ? (
+                    <LoadError what="o estoque" message={error} onRetry={fetchInventory} />
+                ) : isLoading ? (
                     <div className="py-20 flex flex-col items-center justify-center gap-4 text-muted-foreground">
                         <Loader2 className="w-8 h-8 animate-spin text-primary" />
                         <p className="font-bold uppercase text-xs">Carregando estoque...</p>
@@ -209,11 +228,11 @@ const Stock = () => {
                                                                     className="inline-flex items-center gap-1.5 text-[10px] font-black uppercase px-2 py-0.5 rounded-full"
                                                                     style={{
                                                                         backgroundColor: brand.color + "20",
-                                                                        color: brand.color,
+                                                                        color: brand.color ?? undefined,
                                                                         border: `1px solid ${brand.color}40`,
                                                                     }}
                                                                 >
-                                                                    <span className="w-2 h-2 rounded-full" style={{ backgroundColor: brand.color }} />
+                                                                    <span className="w-2 h-2 rounded-full" style={{ backgroundColor: brand.color ?? undefined }} />
                                                                     {brand.name}
                                                                 </span>
                                                             )}
@@ -232,10 +251,10 @@ const Stock = () => {
                                                             </div>
                                                         </div>
                                                         <div className="flex gap-1 opacity-0 group-hover:opacity-100 transition-opacity shrink-0 ml-2">
-                                                            <Button variant="ghost" size="icon" className="h-7 w-7" onClick={() => openEdit(item)}>
+                                                            <Button variant="ghost" size="icon" className="h-7 w-7 active:scale-90 transition-transform" title="Editar" onClick={() => openEdit(item)}>
                                                                 <Edit2 className="w-3.5 h-3.5" />
                                                             </Button>
-                                                            <Button variant="ghost" size="icon" className="h-7 w-7 text-destructive" onClick={() => deleteInventoryItem(item.id)}>
+                                                            <Button variant="ghost" size="icon" className="h-7 w-7 text-destructive active:scale-90 transition-transform" title="Excluir" onClick={() => setItemToDelete(item)}>
                                                                 <Trash2 className="w-3.5 h-3.5" />
                                                             </Button>
                                                         </div>
@@ -291,13 +310,14 @@ const Stock = () => {
                             </div>
                             <div className="space-y-1">
                                 <Label className="text-xs">Custo (R$)</Label>
-                                <Input type="number" step="0.01" value={editCost} onChange={(e) => setEditCost(e.target.value)} className="h-9" />
+                                <MoneyInput value={editCost} onChange={setEditCost} className="h-9" />
                             </div>
                             <div className="space-y-1">
                                 <Label className="text-xs">Venda (R$)</Label>
-                                <Input type="number" step="0.01" value={editSale} onChange={(e) => setEditSale(e.target.value)} className="h-9" />
+                                <MoneyInput value={editSale} onChange={setEditSale} className="h-9" />
                             </div>
                         </div>
+                        {editError && <p role="alert" className="text-sm text-destructive">{editError}</p>}
                     </div>
                     <DialogFooter>
                         <Button variant="outline" onClick={() => setEditItem(null)}>Cancelar</Button>
@@ -305,6 +325,17 @@ const Stock = () => {
                     </DialogFooter>
                 </DialogContent>
             </Dialog>
+
+            <ConfirmDeleteDialog
+                open={!!itemToDelete}
+                title="Excluir este item do estoque?"
+                description={itemToDelete ? `${itemToDelete.master_product?.name ?? "Produto"}, com ${itemToDelete.quantity} em estoque. O item some da lista e não dá para desfazer.` : ""}
+                onCancel={() => setItemToDelete(null)}
+                onConfirm={() => {
+                    if (itemToDelete) deleteInventoryItem(itemToDelete.id);
+                    setItemToDelete(null);
+                }}
+            />
         </div>
     );
 };

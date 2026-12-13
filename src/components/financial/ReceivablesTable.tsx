@@ -25,9 +25,11 @@ import {
     DialogFooter,
 } from "@/components/ui/dialog";
 import { Edit2, Trash2, CheckCircle2, Loader2, AlertTriangle } from "lucide-react";
+import { ConfirmDeleteDialog } from "@/components/shared/ConfirmDeleteDialog";
+import { LoadError } from "@/components/shared/LoadError";
+import { formatDateBR, getTodayStringInBrazil } from "@/lib/dateUtils";
 import {
     formatBRL,
-    formatDateBR,
     getStatusInfo,
     RECEIVABLE_STATUSES,
 } from "@/lib/financial-utils";
@@ -38,6 +40,8 @@ type Receivable = Database["public"]["Tables"]["vora_receivables"]["Row"];
 interface Props {
     receivables: Receivable[];
     isLoading: boolean;
+    error: string | null;
+    onRetry: () => void;
     onEdit: (receivable: Receivable) => void;
     onDelete: (id: string) => void;
     onMarkPaid: (id: string, paymentDate?: string) => void;
@@ -45,18 +49,19 @@ interface Props {
 
 const PAGE_SIZE = 10;
 
-export function ReceivablesTable({ receivables, isLoading, onEdit, onDelete, onMarkPaid }: Props) {
+export function ReceivablesTable({ receivables, isLoading, error, onRetry, onEdit, onDelete, onMarkPaid }: Props) {
+    const [toDelete, setToDelete] = useState<Receivable | null>(null);
     const [page, setPage] = useState(0);
     const [statusFilter, setStatusFilter] = useState<string>("all");
 
     // Payment date dialog
     const [payDialogOpen, setPayDialogOpen] = useState(false);
     const [payRecvId, setPayRecvId] = useState<string | null>(null);
-    const [payDate, setPayDate] = useState(new Date().toISOString().split("T")[0]);
+    const [payDate, setPayDate] = useState(getTodayStringInBrazil);
 
     const handleOpenPayDialog = (id: string) => {
         setPayRecvId(id);
-        setPayDate(new Date().toISOString().split("T")[0]);
+        setPayDate(getTodayStringInBrazil());
         setPayDialogOpen(true);
     };
 
@@ -81,6 +86,10 @@ export function ReceivablesTable({ receivables, isLoading, onEdit, onDelete, onM
                 <Loader2 className="h-6 w-6 animate-spin text-muted-foreground" />
             </div>
         );
+    }
+
+    if (error) {
+        return <LoadError what="os fiados" message={error} onRetry={onRetry} />;
     }
 
     return (
@@ -132,7 +141,7 @@ export function ReceivablesTable({ receivables, isLoading, onEdit, onDelete, onM
                                             {recv.client_name}
                                         </TableCell>
                                         <TableCell className="hidden sm:table-cell text-xs text-muted-foreground max-w-[150px] truncate">
-                                            {recv.products || "—"}
+                                            {recv.products || "Não informado"}
                                         </TableCell>
                                         <TableCell className="text-right font-medium text-xs sm:text-sm">
                                             {formatBRL(recv.amount_due)}
@@ -154,17 +163,17 @@ export function ReceivablesTable({ receivables, isLoading, onEdit, onDelete, onM
                                                     <Button
                                                         variant="ghost"
                                                         size="icon"
-                                                        className="h-7 w-7 text-emerald-500"
+                                                        className="h-7 w-7 text-emerald-500 active:scale-90 transition-transform"
                                                         title="Marcar como pago"
                                                         onClick={() => handleOpenPayDialog(recv.id)}
                                                     >
                                                         <CheckCircle2 className="h-3.5 w-3.5" />
                                                     </Button>
                                                 )}
-                                                <Button variant="ghost" size="icon" className="h-7 w-7" onClick={() => onEdit(recv)}>
+                                                <Button variant="ghost" size="icon" className="h-7 w-7 active:scale-90 transition-transform" title="Editar" onClick={() => onEdit(recv)}>
                                                     <Edit2 className="h-3.5 w-3.5" />
                                                 </Button>
-                                                <Button variant="ghost" size="icon" className="h-7 w-7 text-destructive" onClick={() => onDelete(recv.id)}>
+                                                <Button variant="ghost" size="icon" className="h-7 w-7 text-destructive active:scale-90 transition-transform" title="Excluir" onClick={() => setToDelete(recv)}>
                                                     <Trash2 className="h-3.5 w-3.5" />
                                                 </Button>
                                             </div>
@@ -220,6 +229,17 @@ export function ReceivablesTable({ receivables, isLoading, onEdit, onDelete, onM
                     </DialogFooter>
                 </DialogContent>
             </Dialog>
+
+            <ConfirmDeleteDialog
+                open={!!toDelete}
+                title="Excluir este fiado?"
+                description={toDelete ? `${formatBRL(toDelete.amount_due)} de ${toDelete.client_name}, com vencimento em ${formatDateBR(toDelete.due_date)}. A cobrança some da lista e não dá para desfazer.` : ""}
+                onCancel={() => setToDelete(null)}
+                onConfirm={() => {
+                    if (toDelete) onDelete(toDelete.id);
+                    setToDelete(null);
+                }}
+            />
         </div>
     );
 }

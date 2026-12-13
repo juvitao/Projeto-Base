@@ -16,6 +16,10 @@ import { supabase } from "@/integrations/supabase/client";
 import { useToast } from "@/hooks/use-toast";
 import { ClientDetailModal } from "@/components/clients/ClientDetailModal";
 import { BulkClientImportDialog } from "@/components/clients/BulkClientImportDialog";
+import { LoadError } from "@/components/shared/LoadError";
+import { traduzErro } from "@/lib/errors";
+import { clientSchema } from "@/lib/schemas/client";
+import { primeiraMensagem } from "@/lib/schemas/common";
 
 interface Client {
   id: string;
@@ -32,6 +36,8 @@ const Clients = () => {
   const [newClient, setNewClient] = useState({ name: "", phone: "", email: "", address: "" });
   const [clients, setClients] = useState<Client[]>([]);
   const [isLoading, setIsLoading] = useState(true);
+  const [loadError, setLoadError] = useState<string | null>(null);
+  const [formError, setFormError] = useState<string | null>(null);
   const [selectedClientId, setSelectedClientId] = useState<string | null>(null);
   const [bulkImportOpen, setBulkImportOpen] = useState(false);
 
@@ -47,24 +53,28 @@ const Clients = () => {
       .eq("status", "active")
       .order("name", { ascending: true });
 
-    if (error) {
-      toast({ title: "Erro ao buscar clientes", description: error.message, variant: "destructive" });
-    } else {
-      setClients(data || []);
-    }
+    setLoadError(error ? traduzErro(error) : null);
+    setClients(data || []);
     setIsLoading(false);
   };
 
   const handleCreateClient = async () => {
+    const parsed = clientSchema.safeParse(newClient);
+    if (!parsed.success) {
+      setFormError(primeiraMensagem(parsed.error));
+      return;
+    }
+    setFormError(null);
+
     const { data, error } = await supabase
       .from("vora_clients")
-      .insert([newClient])
+      .insert([parsed.data])
       .select();
 
     if (error) {
-      toast({ title: "Erro ao criar cliente", description: error.message, variant: "destructive" });
+      toast({ title: "A cliente não foi cadastrada", description: traduzErro(error), variant: "destructive" });
     } else {
-      toast({ title: "Cliente criado com sucesso!" });
+      toast({ title: "Cliente cadastrada!" });
       setIsDialogOpen(false);
       setNewClient({ name: "", phone: "", email: "", address: "" });
       fetchClients();
@@ -147,6 +157,7 @@ const Clients = () => {
                 </div>
               </div>
             </div>
+            {formError && <p role="alert" className="text-sm text-destructive">{formError}</p>}
             <DialogFooter>
               <Button variant="outline" onClick={() => setIsDialogOpen(false)}>Cancelar</Button>
               <Button onClick={handleCreateClient} disabled={!isFormValid}>Criar Cliente</Button>
@@ -173,6 +184,8 @@ const Clients = () => {
           <Loader2 className="w-8 h-8 animate-spin text-primary" />
           <p className="text-xs font-bold uppercase">Carregando clientes...</p>
         </div>
+      ) : loadError ? (
+        <LoadError what="as clientes" message={loadError} onRetry={fetchClients} />
       ) : filteredClients.length === 0 ? (
         <div className="py-20 text-center border-2 border-dashed rounded-xl text-muted-foreground">
           <p className="font-bold">Nenhum cliente encontrado.</p>
@@ -183,7 +196,7 @@ const Clients = () => {
           {filteredClients.map((client) => (
             <button
               key={client.id}
-              className="w-full flex items-center gap-3 py-2.5 px-3 bg-card border rounded-lg hover:border-primary/40 transition-all text-left group"
+              className="w-full flex items-center gap-3 py-2.5 px-3 bg-card border rounded-lg hover:border-primary/40 active:scale-[0.99] transition-transform text-left group"
               onClick={() => setSelectedClientId(client.id)}
             >
               <div className="w-8 h-8 rounded-full bg-primary/10 flex items-center justify-center text-primary shrink-0">
@@ -205,6 +218,7 @@ const Clients = () => {
       <ClientDetailModal
         clientId={selectedClientId}
         onClose={() => setSelectedClientId(null)}
+        onDeleted={fetchClients}
       />
 
       <BulkClientImportDialog

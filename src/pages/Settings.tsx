@@ -19,6 +19,7 @@ import { Separator } from "@/components/ui/separator";
 import { useAuth } from "@/contexts/AuthContext";
 import { supabase } from "@/integrations/supabase/client";
 import { useToast } from "@/hooks/use-toast";
+import { traduzErro } from "@/lib/errors";
 
 interface UserProfile {
     display_name: string;
@@ -67,8 +68,8 @@ const SettingsPage = () => {
         try {
             localStorage.setItem(STORAGE_KEY, JSON.stringify(profile));
             toast({ title: "Configurações salvas!" });
-        } catch (err: any) {
-            toast({ title: "Erro ao salvar", description: err.message, variant: "destructive" });
+        } catch (err) {
+            toast({ title: "As configurações não foram salvas", description: traduzErro(err), variant: "destructive" });
         } finally {
             setIsSaving(false);
         }

@@ -15,6 +15,11 @@ import { supabase } from "@/integrations/supabase/client";
 import { useAuth } from "@/contexts/AuthContext";
 import { useToast } from "@/hooks/use-toast";
 import { formatBRL } from "@/lib/financial-utils";
+import { MoneyInput } from "@/components/shared/MoneyInput";
+import { addDays, formatDateBR, getTodayStringInBrazil } from "@/lib/dateUtils";
+import { traduzErro } from "@/lib/errors";
+import { legacyDebtSchema } from "@/lib/schemas/receivable";
+import { primeiraMensagem } from "@/lib/schemas/common";
 
 interface Props {
     open: boolean;
@@ -37,8 +42,9 @@ export function LegacyDebtImportDialog({ open, onClose, onImported }: Props) {
     // Form
     const [clientName, setClientName] = useState("");
     const [products, setProducts] = useState("");
-    const [totalDebt, setTotalDebt] = useState("");
-    const [alreadyPaid, setAlreadyPaid] = useState("");
+    const [totalDebt, setTotalDebt] = useState<number | null>(null);
+    const [alreadyPaid, setAlreadyPaid] = useState<number | null>(null);
+    const [formError, setFormError] = useState<string | null>(null);
     const [numInstallments, setNumInstallments] = useState("2");
     const [nextDueDate, setNextDueDate] = useState("");
     const [notes, setNotes] = useState("");
@@ -48,8 +54,9 @@ export function LegacyDebtImportDialog({ open, onClose, onImported }: Props) {
         if (open) {
             setClientName("");
             setProducts("");
-            setTotalDebt("");
-            setAlreadyPaid("");
+            setTotalDebt(null);
+            setAlreadyPaid(null);
+            setFormError(null);
             setNumInstallments("2");
             setNextDueDate("");
             setNotes("");
@@ -59,21 +66,19 @@ export function LegacyDebtImportDialog({ open, onClose, onImported }: Props) {
 
     // Generate preview
     const preview = useMemo((): GeneratedInstallment[] => {
-        const total = parseFloat(totalDebt) || 0;
-        const paid = parseFloat(alreadyPaid) || 0;
+        const total = totalDebt ?? 0;
+        const paid = alreadyPaid ?? 0;
         const n = parseInt(numInstallments) || 1;
         const remaining = Math.max(0, total - paid);
 
         if (remaining <= 0 || !nextDueDate || n < 1) return [];
 
         const perInstallment = Math.round((remaining / n) * 100) / 100;
-        const today = new Date().toISOString().split("T")[0];
+        const today = getTodayStringInBrazil();
         const installments: GeneratedInstallment[] = [];
 
         for (let i = 0; i < n; i++) {
-            const date = new Date(nextDueDate + "T12:00:00");
-            date.setDate(date.getDate() + i * 30);
-            const dateStr = date.toISOString().split("T")[0];
+            const dateStr = addDays(nextDueDate, i * 30);
             const isLast = i === n - 1;
             const amount = isLast ? remaining - perInstallment * (n - 1) : perInstallment;
 
@@ -87,22 +92,36 @@ export function LegacyDebtImportDialog({ open, onClose, onImported }: Props) {
         return installments;
     }, [totalDebt, alreadyPaid, numInstallments, nextDueDate]);
 
-    const remaining = Math.max(0, (parseFloat(totalDebt) || 0) - (parseFloat(alreadyPaid) || 0));
+    const remaining = Math.max(0, (totalDebt ?? 0) - (alreadyPaid ?? 0));
     const canSubmit = clientName.trim().length >= 2 && remaining > 0 && preview.length > 0 && user;
 
     const handleImport = async () => {
         if (!canSubmit || !user) return;
+        const parsed = legacyDebtSchema.safeParse({
+            client_name: clientName,
+            products: products || null,
+            total_debt: totalDebt ?? undefined,
+            already_paid: alreadyPaid ?? 0,
+            installments: Number(numInstallments),
+            next_due_date: nextDueDate,
+            notes: notes || null,
+        });
+        if (!parsed.success) {
+            setFormError(primeiraMensagem(parsed.error));
+            return;
+        }
+        setFormError(null);
         setIsImporting(true);
         try {
             const rows = preview.map(inst => ({
                 user_id: user.id,
-                client_name: clientName.trim(),
-                products: products || null,
+                client_name: parsed.data.client_name,
+                products: parsed.data.products,
                 amount_due: inst.amount,
                 amount_paid: 0,
                 due_date: inst.dueDate,
                 status: inst.status,
-                notes: notes ? `[Migração] ${notes}` : "[Migração] Dívida antiga importada",
+                notes: parsed.data.notes ? `[Migração] ${parsed.data.notes}` : "[Migração] Dívida antiga importada",
             }));
 
             const { error } = await supabase.from("vora_receivables").insert(rows);
@@ -111,8 +130,8 @@ export function LegacyDebtImportDialog({ open, onClose, onImported }: Props) {
             setResult(rows.length);
             toast({ title: `${rows.length} parcelas importadas para ${clientName}!` });
             onImported();
-        } catch (err: any) {
-            toast({ title: "Erro ao importar", description: err.message, variant: "destructive" });
+        } catch (err) {
+            toast({ title: "A dívida não foi importada", description: traduzErro(err), variant: "destructive" });
         } finally {
             setIsImporting(false);
         }
@@ -172,25 +191,11 @@ export function LegacyDebtImportDialog({ open, onClose, onImported }: Props) {
                             <div className="grid grid-cols-2 gap-3">
                                 <div className="space-y-1.5">
                                     <Label className="text-xs font-bold uppercase">Valor Total da Dívida (R$) *</Label>
-                                    <Input
-                                        type="number"
-                                        step="0.01"
-                                        min="0"
-                                        placeholder="300.00"
-                                        value={totalDebt}
-                                        onChange={e => setTotalDebt(e.target.value)}
-                                    />
+                                    <MoneyInput value={totalDebt} onChange={setTotalDebt} placeholder="300,00" />
                                 </div>
                                 <div className="space-y-1.5">
                                     <Label className="text-xs font-bold uppercase">Já Pago (R$)</Label>
-                                    <Input
-                                        type="number"
-                                        step="0.01"
-                                        min="0"
-                                        placeholder="100.00"
-                                        value={alreadyPaid}
-                                        onChange={e => setAlreadyPaid(e.target.value)}
-                                    />
+                                    <MoneyInput value={alreadyPaid} onChange={setAlreadyPaid} placeholder="100,00" />
                                 </div>
                             </div>
 
@@ -248,7 +253,7 @@ export function LegacyDebtImportDialog({ open, onClose, onImported }: Props) {
                                             <div key={i} className="flex items-center justify-between px-3 py-2 text-xs">
                                                 <div className="flex items-center gap-2">
                                                     <span className="font-mono text-muted-foreground w-5">{i + 1}.</span>
-                                                    <span>{inst.dueDate}</span>
+                                                    <span>{formatDateBR(inst.dueDate)}</span>
                                                     {inst.status === "overdue" && (
                                                         <span className="text-[10px] font-bold text-red-500 bg-red-500/10 px-2 py-0.5 rounded-full">
                                                             VENCIDA
@@ -261,6 +266,7 @@ export function LegacyDebtImportDialog({ open, onClose, onImported }: Props) {
                                     </div>
                                 </div>
                             )}
+                            {formError && <p role="alert" className="text-sm text-destructive">{formError}</p>}
                         </div>
 
                         <DialogFooter>
