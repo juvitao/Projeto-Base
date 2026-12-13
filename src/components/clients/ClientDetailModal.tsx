@@ -53,7 +53,7 @@ interface ClientFull {
 
 interface SaleDetail {
     id: string;
-    sale_date: string;
+    sale_date: string | null;
     total_amount: number;
     payment_method: string;
     paid: boolean;
@@ -182,7 +182,7 @@ export function ClientDetailModal({ clientId, onClose, onDeleted }: ClientDetail
         try {
             const { error } = await supabase
                 .from("vora_clients")
-                .update({ notes } as any)
+                .update({ notes })
                 .eq("id", clientId);
             if (error) throw error;
             toast({ title: "Notas salvas!" });

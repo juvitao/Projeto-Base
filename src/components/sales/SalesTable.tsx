@@ -67,7 +67,7 @@ function SaleRow({ sale, onAskDelete }: { sale: SaleWithDetails; onAskDelete: (s
                 <TableCell className="text-xs font-mono text-muted-foreground">#{sale.display_id}</TableCell>
                 <TableCell className="text-xs sm:text-sm font-medium">{sale.client?.name ?? "Avulso"}</TableCell>
                 <TableCell className="text-xs sm:text-sm whitespace-nowrap">{formatDateBR(sale.sale_date)}</TableCell>
-                <TableCell><PaymentBadge method={sale.payment_method} /></TableCell>
+                <TableCell><PaymentBadge method={sale.payment_method ?? ""} /></TableCell>
                 <TableCell className="text-right font-bold text-xs sm:text-sm">{formatBRL(total)}</TableCell>
                 <TableCell>
                     <span className={`text-xs font-semibold ${sale.paid ? "text-emerald-500" : "text-yellow-500"}`}>
@@ -92,10 +92,10 @@ function SaleRow({ sale, onAskDelete }: { sale: SaleWithDetails; onAskDelete: (s
                                         <span className="font-medium">{formatBRL(item.quantity * item.unit_price)}</span>
                                     </div>
                                 ))}
-                                {sale.discount > 0 && (
+                                {(sale.discount ?? 0) > 0 && (
                                     <div className="flex items-center justify-between text-xs text-red-400 border-t mt-2 pt-1">
                                         <span>Desconto</span>
-                                        <span>-{formatBRL(sale.discount)}</span>
+                                        <span>-{formatBRL(sale.discount ?? 0)}</span>
                                     </div>
                                 )}
                             </div>

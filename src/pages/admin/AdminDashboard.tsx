@@ -21,7 +21,8 @@ export default function AdminDashboard() {
     const fetchStats = async () => {
         setIsLoading(true);
         try {
-            const { data, error } = await supabase.rpc("admin_get_seller_stats");
+            // A função admin_get_seller_stats não existe no banco (pendência L12 do plano): fora dos tipos gerados.
+            const { data, error } = await (supabase.rpc as any)("admin_get_seller_stats");
             if (error) throw error;
 
             const sellers = data ?? [];

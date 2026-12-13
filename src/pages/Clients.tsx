@@ -1,4 +1,4 @@
-import { useState, useEffect } from "react";
+import { useState } from "react";
 import { Search, Plus, User, Loader2, Phone, Upload } from "lucide-react";
 import { Input } from "@/components/ui/input";
 import { Button } from "@/components/ui/button";
@@ -12,7 +12,6 @@ import {
   DialogTrigger,
 } from "@/components/ui/dialog";
 import { Label } from "@/components/ui/label";
-import { supabase } from "@/integrations/supabase/client";
 import { useToast } from "@/hooks/use-toast";
 import { ClientDetailModal } from "@/components/clients/ClientDetailModal";
 import { BulkClientImportDialog } from "@/components/clients/BulkClientImportDialog";
@@ -20,43 +19,18 @@ import { LoadError } from "@/components/shared/LoadError";
 import { traduzErro } from "@/lib/errors";
 import { clientSchema } from "@/lib/schemas/client";
 import { primeiraMensagem } from "@/lib/schemas/common";
-
-interface Client {
-  id: string;
-  name: string;
-  phone: string;
-  email?: string | null;
-  address?: string | null;
-}
+import { useClients, useCreateClients } from "@/hooks/useClients";
 
 const Clients = () => {
   const { toast } = useToast();
   const [searchQuery, setSearchQuery] = useState("");
   const [isDialogOpen, setIsDialogOpen] = useState(false);
   const [newClient, setNewClient] = useState({ name: "", phone: "", email: "", address: "" });
-  const [clients, setClients] = useState<Client[]>([]);
-  const [isLoading, setIsLoading] = useState(true);
-  const [loadError, setLoadError] = useState<string | null>(null);
+  const { clients, isLoading, error: loadError, refetch } = useClients();
+  const { createClients, isCreating } = useCreateClients();
   const [formError, setFormError] = useState<string | null>(null);
   const [selectedClientId, setSelectedClientId] = useState<string | null>(null);
   const [bulkImportOpen, setBulkImportOpen] = useState(false);
-
-  useEffect(() => {
-    fetchClients();
-  }, []);
-
-  const fetchClients = async () => {
-    setIsLoading(true);
-    const { data, error } = await supabase
-      .from("vora_clients")
-      .select("*")
-      .eq("status", "active")
-      .order("name", { ascending: true });
-
-    setLoadError(error ? traduzErro(error) : null);
-    setClients(data || []);
-    setIsLoading(false);
-  };
 
   const handleCreateClient = async () => {
     const parsed = clientSchema.safeParse(newClient);
@@ -66,21 +40,14 @@ const Clients = () => {
     }
     setFormError(null);
 
-    const { data, error } = await supabase
-      .from("vora_clients")
-      .insert([parsed.data])
-      .select();
-
-    if (error) {
-      toast({ title: "A cliente não foi cadastrada", description: traduzErro(error), variant: "destructive" });
-    } else {
+    try {
+      const [criada] = await createClients([parsed.data]);
       toast({ title: "Cliente cadastrada!" });
       setIsDialogOpen(false);
       setNewClient({ name: "", phone: "", email: "", address: "" });
-      fetchClients();
-      if (data?.[0]) {
-        setSelectedClientId(data[0].id);
-      }
+      if (criada) setSelectedClientId(criada.id);
+    } catch (error) {
+      toast({ title: "A cliente não foi cadastrada", description: traduzErro(error), variant: "destructive" });
     }
   };
 
@@ -160,7 +127,7 @@ const Clients = () => {
             {formError && <p role="alert" className="text-sm text-destructive">{formError}</p>}
             <DialogFooter>
               <Button variant="outline" onClick={() => setIsDialogOpen(false)}>Cancelar</Button>
-              <Button onClick={handleCreateClient} disabled={!isFormValid}>Criar Cliente</Button>
+              <Button onClick={handleCreateClient} disabled={!isFormValid || isCreating}>Criar Cliente</Button>
             </DialogFooter>
           </DialogContent>
         </Dialog>
@@ -185,7 +152,7 @@ const Clients = () => {
           <p className="text-xs font-bold uppercase">Carregando clientes...</p>
         </div>
       ) : loadError ? (
-        <LoadError what="as clientes" message={loadError} onRetry={fetchClients} />
+        <LoadError what="as clientes" message={loadError} onRetry={() => refetch()} />
       ) : filteredClients.length === 0 ? (
         <div className="py-20 text-center border-2 border-dashed rounded-xl text-muted-foreground">
           <p className="font-bold">Nenhum cliente encontrado.</p>
@@ -218,13 +185,12 @@ const Clients = () => {
       <ClientDetailModal
         clientId={selectedClientId}
         onClose={() => setSelectedClientId(null)}
-        onDeleted={fetchClients}
+        onDeleted={() => refetch()}
       />
 
       <BulkClientImportDialog
         open={bulkImportOpen}
         onClose={() => setBulkImportOpen(false)}
-        onImported={fetchClients}
       />
     </div>
   );

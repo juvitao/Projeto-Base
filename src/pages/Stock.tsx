@@ -177,10 +177,7 @@ const Stock = () => {
                         <SelectItem value="all">Todas as Marcas</SelectItem>
                         {brands.map((b) => (
                             <SelectItem key={b.id} value={b.id}>
-                                <span className="flex items-center gap-2">
-                                    <span className="w-2.5 h-2.5 rounded-full" style={{ backgroundColor: b.color ?? undefined }} />
-                                    {b.name}
-                                </span>
+                                {b.name}
                             </SelectItem>
                         ))}
                     </SelectContent>
@@ -204,11 +201,9 @@ const Stock = () => {
                     </div>
                 ) : (
                     groupedInventory.map(([brandName, items]) => {
-                        const brandColor = items[0]?.master_product?.brand?.color || "#888";
                         return (
                             <section key={brandName} className="space-y-4">
                                 <div className="flex items-center gap-2 border-b pb-2">
-                                    <span className="w-3 h-3 rounded-full" style={{ backgroundColor: brandColor }} />
                                     <h2 className="text-lg font-black uppercase tracking-tight">{brandName}</h2>
                                     <span className="text-xs text-muted-foreground bg-muted px-2 py-0.5 rounded-full font-bold">
                                         {items.length} {items.length === 1 ? 'item' : 'itens'}
@@ -224,15 +219,7 @@ const Stock = () => {
                                                     <div className="flex justify-between items-start">
                                                         <div className="space-y-1.5 flex-1 min-w-0">
                                                             {brand && (
-                                                                <span
-                                                                    className="inline-flex items-center gap-1.5 text-[10px] font-black uppercase px-2 py-0.5 rounded-full"
-                                                                    style={{
-                                                                        backgroundColor: brand.color + "20",
-                                                                        color: brand.color ?? undefined,
-                                                                        border: `1px solid ${brand.color}40`,
-                                                                    }}
-                                                                >
-                                                                    <span className="w-2 h-2 rounded-full" style={{ backgroundColor: brand.color ?? undefined }} />
+                                                                <span className="inline-flex items-center text-[10px] font-black uppercase px-2 py-0.5 rounded-full border bg-muted text-muted-foreground">
                                                                     {brand.name}
                                                                 </span>
                                                             )}

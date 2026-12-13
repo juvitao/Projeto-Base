@@ -9,9 +9,9 @@ import {
 import { Button } from "@/components/ui/button";
 import { Textarea } from "@/components/ui/textarea";
 import { Loader2, Upload, CheckCircle2, AlertCircle } from "lucide-react";
-import { supabase } from "@/integrations/supabase/client";
 import { useToast } from "@/hooks/use-toast";
 import { traduzErro } from "@/lib/errors";
+import { useCreateClients } from "@/hooks/useClients";
 
 interface ParsedClient {
     name: string;
@@ -22,7 +22,6 @@ interface ParsedClient {
 interface Props {
     open: boolean;
     onClose: () => void;
-    onImported: () => void;
 }
 
 function parseClients(raw: string): ParsedClient[] {
@@ -51,10 +50,10 @@ function parseClients(raw: string): ParsedClient[] {
     });
 }
 
-export function BulkClientImportDialog({ open, onClose, onImported }: Props) {
+export function BulkClientImportDialog({ open, onClose }: Props) {
     const { toast } = useToast();
     const [rawText, setRawText] = useState("");
-    const [isImporting, setIsImporting] = useState(false);
+    const { createClients, isCreating: isImporting } = useCreateClients();
     const [result, setResult] = useState<{ imported: number; failed: number } | null>(null);
 
     const parsed = useMemo(() => parseClients(rawText), [rawText]);
@@ -64,7 +63,6 @@ export function BulkClientImportDialog({ open, onClose, onImported }: Props) {
         const valid = parsed.filter(c => c.valid);
         if (valid.length === 0) return;
 
-        setIsImporting(true);
         setResult(null);
         try {
             const rows = valid.map(c => ({
@@ -72,21 +70,11 @@ export function BulkClientImportDialog({ open, onClose, onImported }: Props) {
                 phone: c.phone || "",
             }));
 
-            const { data, error } = await supabase
-                .from("vora_clients")
-                .insert(rows)
-                .select();
-
-            if (error) throw error;
-
-            const imported = data?.length ?? 0;
+            const imported = (await createClients(rows)).length;
             setResult({ imported, failed: valid.length - imported });
             toast({ title: `${imported} clientes importados!` });
-            onImported();
         } catch (err) {
             toast({ title: "Erro ao importar", description: traduzErro(err), variant: "destructive" });
-        } finally {
-            setIsImporting(false);
         }
     };
 

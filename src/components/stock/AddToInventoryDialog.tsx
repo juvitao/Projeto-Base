@@ -202,10 +202,7 @@ export function AddToInventoryDialog({ open, onClose, onSave }: Props) {
                                             className="flex-1 justify-between font-normal"
                                         >
                                             {selectedBrand ? (
-                                                <span className="flex items-center gap-2">
-                                                    <span className="w-3 h-3 rounded-full shrink-0" style={{ backgroundColor: selectedBrand.color || "#888" }} />
-                                                    {selectedBrand.name}
-                                                </span>
+                                                selectedBrand.name
                                             ) : (
                                                 <span className="flex items-center gap-2 text-muted-foreground">
                                                     <Search className="w-4 h-4" />
@@ -231,7 +228,6 @@ export function AddToInventoryDialog({ open, onClose, onSave }: Props) {
                                                             }}
                                                         >
                                                             <Check className={cn("mr-2 h-4 w-4", selectedBrandId === b.id ? "opacity-100" : "opacity-0")} />
-                                                            <span className="w-3 h-3 rounded-full shrink-0 mr-2" style={{ backgroundColor: b.color || "#888" }} />
                                                             {b.name}
                                                             {b.is_custom && <span className="text-[9px] text-muted-foreground ml-1">(Custom)</span>}
                                                         </CommandItem>

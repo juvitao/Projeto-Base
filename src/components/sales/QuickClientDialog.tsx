@@ -10,11 +10,11 @@ import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
 import { Loader2 } from "lucide-react";
-import { supabase } from "@/integrations/supabase/client";
 import { useToast } from "@/hooks/use-toast";
 import { traduzErro } from "@/lib/errors";
 import { clientSchema } from "@/lib/schemas/client";
 import { primeiraMensagem } from "@/lib/schemas/common";
+import { useCreateClients } from "@/hooks/useClients";
 
 interface Props {
     open: boolean;
@@ -25,7 +25,7 @@ interface Props {
 export function QuickClientDialog({ open, onClose, onCreated }: Props) {
     const [name, setName] = useState("");
     const [phone, setPhone] = useState("");
-    const [isSubmitting, setIsSubmitting] = useState(false);
+    const { createClients, isCreating: isSubmitting } = useCreateClients();
     const { toast } = useToast();
 
     const handleSubmit = async () => {
@@ -34,14 +34,8 @@ export function QuickClientDialog({ open, onClose, onCreated }: Props) {
             toast({ title: primeiraMensagem(parsed.error), variant: "destructive" });
             return;
         }
-        setIsSubmitting(true);
         try {
-            const { data, error } = await supabase
-                .from("vora_clients")
-                .insert(parsed.data)
-                .select()
-                .single();
-            if (error) throw error;
+            const [data] = await createClients([parsed.data]);
             toast({ title: "Cliente cadastrada!" });
             onCreated({ id: data.id, name: data.name, phone: data.phone });
             setName("");
@@ -49,8 +43,6 @@ export function QuickClientDialog({ open, onClose, onCreated }: Props) {
             onClose();
         } catch (err) {
             toast({ title: "A cliente não foi cadastrada", description: traduzErro(err), variant: "destructive" });
-        } finally {
-            setIsSubmitting(false);
         }
     };
 

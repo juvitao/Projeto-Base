@@ -1,6 +1,7 @@
 import { createContext, useContext, useEffect, useState } from "react";
 import { Session, User } from "@supabase/supabase-js";
 import { supabase } from "@/integrations/supabase/client";
+import { limparDadosDaConta } from "@/lib/queryClient";
 
 // Types
 export interface VoraProfile {
@@ -112,6 +113,8 @@ export const AuthProvider = ({ children }: { children: React.ReactNode }) => {
             } else {
                 setProfile(null);
                 setPlan(null);
+                // Saída por qualquer caminho (botão, sessão vencida, outra aba): nada da conta fica no navegador.
+                limparDadosDaConta();
             }
             setIsLoading(false);
         });
@@ -123,6 +126,7 @@ export const AuthProvider = ({ children }: { children: React.ReactNode }) => {
         await supabase.auth.signOut();
         setProfile(null);
         setPlan(null);
+        limparDadosDaConta();
     };
 
     return (

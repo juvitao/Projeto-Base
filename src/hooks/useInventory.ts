@@ -97,7 +97,7 @@ export function useInventory() {
             const productsMap = new Map((productsData ?? []).map(p => [p.id, p]));
 
             // 3) Marcas citadas, em uma consulta só
-            const brandIds = [...new Set((productsData ?? []).map(p => p.brand_id).filter(Boolean))];
+            const brandIds = [...new Set((productsData ?? []).map(p => p.brand_id).filter((id): id is string => id !== null))];
             let brandsData: Brand[] = [];
             if (brandIds.length > 0) {
                 const { data, error: erroMarcas } = await supabase.from("master_brands").select("*").in("id", brandIds);
@@ -109,7 +109,7 @@ export function useInventory() {
             // 4) Junta item, produto e marca
             const enriched: InventoryWithProduct[] = items.map(item => {
                 const product = productsMap.get(item.master_product_id);
-                const brand = product ? brandsMap.get(product.brand_id) : undefined;
+                const brand = product?.brand_id ? brandsMap.get(product.brand_id) : undefined;
                 return {
                     ...item,
                     master_product: product ? { ...product, brand: brand ?? undefined } : undefined,

@@ -89,7 +89,7 @@ export function EntriesTable({ entries, isLoading, error, onRetry, type, onEdit,
                                 {type === "income" && (
                                     <TableCell className="hidden sm:table-cell text-xs">
                                         {getPaymentLabel(entry.payment_method ?? "")}
-                                        {entry.card_fee_percent > 0 && (
+                                        {(entry.card_fee_percent ?? 0) > 0 && (
                                             <span className="text-muted-foreground ml-1">({entry.card_fee_percent}%)</span>
                                         )}
                                     </TableCell>

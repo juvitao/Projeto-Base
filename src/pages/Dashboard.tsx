@@ -63,9 +63,9 @@ const Dashboard = () => {
     const fetchRankings = useCallback(async () => {
         if (!user) return;
         const [prodRes, clientRes, delinqRes] = await Promise.all([
-            (supabase.rpc as any)("get_top_products", { p_user_id: user.id, p_limit: 10 }),
-            (supabase.rpc as any)("get_top_clients", { p_user_id: user.id, p_limit: 10 }),
-            (supabase.rpc as any)("get_delinquent_clients", { p_user_id: user.id, p_limit: 10 }),
+            supabase.rpc("get_top_products", { p_user_id: user.id, p_limit: 10 }),
+            supabase.rpc("get_top_clients", { p_user_id: user.id, p_limit: 10 }),
+            supabase.rpc("get_delinquent_clients", { p_user_id: user.id, p_limit: 10 }),
         ]);
         const falha = [prodRes, clientRes, delinqRes].find(r => r.error);
         if (falha) {

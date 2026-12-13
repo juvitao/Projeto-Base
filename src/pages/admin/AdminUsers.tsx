@@ -46,7 +46,7 @@ export default function AdminUsers() {
         setIsLoading(true);
         try {
             const [statsRes, plansRes] = await Promise.all([
-                supabase.rpc("admin_get_seller_stats"),
+                (supabase.rpc as any)("admin_get_seller_stats"),
                 supabase.from("vora_plans").select("id, name").order("price"),
             ]);
             if (statsRes.data) setSellers(statsRes.data as unknown as SellerRow[]);
@@ -61,7 +61,7 @@ export default function AdminUsers() {
     const toggleActive = async (userId: string, currentlyActive: boolean) => {
         const { error } = await supabase
             .from("vora_profiles")
-            .update({ is_active: !currentlyActive, updated_at: new Date().toISOString() } as any)
+            .update({ is_active: !currentlyActive, updated_at: new Date().toISOString() })
             .eq("user_id", userId);
 
         if (error) {
@@ -75,7 +75,7 @@ export default function AdminUsers() {
     const changePlan = async (userId: string, newPlanId: string) => {
         const { error } = await supabase
             .from("vora_profiles")
-            .update({ plan_id: newPlanId, updated_at: new Date().toISOString() } as any)
+            .update({ plan_id: newPlanId, updated_at: new Date().toISOString() })
             .eq("user_id", userId);
 
         if (error) {

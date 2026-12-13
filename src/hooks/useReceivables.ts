@@ -43,7 +43,7 @@ export function useReceivables() {
             if (overdueIds.length > 0) {
                 await supabase
                     .from("vora_receivables")
-                    .update({ status: "overdue" } as any)
+                    .update({ status: "overdue" })
                     .in("id", overdueIds);
             }
 
@@ -115,7 +115,7 @@ export function useReceivables() {
                     amount_paid: receivable.amount_due,
                     payment_date: date,
                     updated_at: new Date().toISOString(),
-                } as any)
+                })
                 .eq("id", id);
             if (error) throw error;
             toast({ title: "Pagamento confirmado!" });

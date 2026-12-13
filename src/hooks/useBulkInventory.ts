@@ -48,10 +48,10 @@ export function useBulkInventory() {
         try {
             const payload = toServerPayload(items);
             const { data, error } = await supabase.rpc("bulk_add_to_inventory", {
-                p_items: payload as unknown as Record<string, unknown>,
+                p_items: payload,
             });
             if (error) throw error;
-            const count = (data as unknown as number) ?? items.length;
+            const count = data ?? items.length;
             toast({ title: `${count} produto(s) adicionado(s) ao estoque!` });
             return count;
         } catch (err) {
