@@ -1,76 +1,68 @@
 import { useMemo, useState } from "react";
-import { Button } from "@/components/ui/button";
-import { Label } from "@/components/ui/label";
-import { Switch } from "@/components/ui/switch";
 import { Plus } from "lucide-react";
+import { Button } from "@/components/ui/button";
 import { SalesList } from "@/components/sales/SalesList";
 import { SaleFormSheet } from "@/components/sales/SaleFormSheet";
 import { useSales } from "@/hooks/useSales";
 import { HeroNumber } from "@/components/shared/HeroNumber";
+import { ListRow } from "@/components/shared/ListRow";
 import { LoadError } from "@/components/shared/LoadError";
+import { Page, PageGrid } from "@/components/shared/Page";
+import { SectionCard } from "@/components/shared/SectionCard";
+import { formatBRL } from "@/lib/financial-utils";
 import { getTodayStringInBrazil, startOfMonth } from "@/lib/dateUtils";
 
 const Sales = () => {
     const { sales, isLoading, error, refetch } = useSales();
     const [sheetOpen, setSheetOpen] = useState(false);
-    const [showCancelled, setShowCancelled] = useState(false);
 
-    // Venda cancelada não entra na soma do mês.
+    // Venda cancelada não entra em nenhuma soma.
     const resumo = useMemo(() => {
-        const ativas = sales.filter((s) => s.status === "active");
-        const inicioDoMes = startOfMonth(getTodayStringInBrazil());
-        const doMes = ativas.filter((s) => s.sale_day >= inicioDoMes);
-        const vendido = doMes.reduce((soma, s) => soma + s.total_amount, 0);
+        const hoje = getTodayStringInBrazil();
+        const inicioDoMes = startOfMonth(hoje);
+        const doMes = sales.filter((s) => s.status === "active" && s.sale_day >= inicioDoMes);
+        const soma = (campo: "total_amount" | "received" | "open_balance", vendas = doMes) => vendas.reduce((total, s) => total + s[campo], 0);
         return {
-            vendido,
+            vendido: soma("total_amount"),
             quantidade: doMes.length,
-            canceladas: sales.length - ativas.length,
+            hoje: soma("total_amount", doMes.filter((s) => s.sale_day === hoje)),
+            entrou: soma("received"),
+            falta: soma("open_balance"),
         };
     }, [sales]);
 
-    const visiveis = showCancelled ? sales : sales.filter((s) => s.status === "active");
-
     return (
-        <div className="space-y-6">
-            <div className="flex min-h-14 flex-wrap items-center justify-between gap-3">
-                <h1 className="text-title">Vendas</h1>
-                <Button onClick={() => setSheetOpen(true)}>
-                    <Plus /> Nova venda
-                </Button>
-            </div>
-
+        <Page
+            title="Vendas"
+            subtitle="Tudo o que você vendeu"
+            action={<Button onClick={() => setSheetOpen(true)}><Plus /> Nova venda</Button>}
+        >
             {error ? (
                 <LoadError what="as vendas" message={error} onRetry={() => refetch()} />
             ) : (
                 <>
-                    <HeroNumber
-                        label="Vendido este mês"
-                        value={resumo.vendido}
-                        support={resumo.quantidade === 1 ? "1 venda" : `${resumo.quantidade} vendas`}
-                        data-testid="vendido-no-mes"
-                    />
+                    <PageGrid>
+                        <HeroNumber
+                            label="Vendido este mês"
+                            value={resumo.vendido}
+                            support={resumo.quantidade === 1 ? "1 venda" : `${resumo.quantidade} vendas`}
+                            data-testid="vendido-no-mes"
+                        >
+                            <ListRow title="Vendido hoje" value={formatBRL(resumo.hoje)} />
+                        </HeroNumber>
+                        <SectionCard title="Dinheiro das vendas do mês">
+                            <ListRow title="Já entrou" subtitle="O que foi pago até agora" value={formatBRL(resumo.entrou)} />
+                            <ListRow title="Falta receber" subtitle="Fiado que ainda não foi pago" value={formatBRL(resumo.falta)} />
+                        </SectionCard>
+                    </PageGrid>
 
-                    {resumo.canceladas > 0 && (
-                        <div className="flex items-center gap-2">
-                            <Switch id="mostrar-canceladas" checked={showCancelled} onCheckedChange={setShowCancelled} />
-                            <Label htmlFor="mostrar-canceladas" className="text-sm cursor-pointer">
-                                Mostrar canceladas ({resumo.canceladas})
-                            </Label>
-                        </div>
-                    )}
-
-                    <SalesList
-                        sales={visiveis}
-                        isLoading={isLoading}
-                        emptyAction={<Button onClick={() => setSheetOpen(true)}><Plus /> Nova venda</Button>}
-                    />
+                    <SalesList sales={sales} isLoading={isLoading} />
                 </>
             )}
 
             <SaleFormSheet open={sheetOpen} onClose={() => setSheetOpen(false)} />
-        </div>
+        </Page>
     );
 };
-
 
 export default Sales;

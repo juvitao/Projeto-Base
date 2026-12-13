@@ -82,6 +82,7 @@ export function getCategoryLabel(value: string): string {
  */
 export function getPaymentLabel(value: string): string {
     if (value === "credito") return "Crédito";
+    if (value === "fiado") return "Fiado";
     return PAYMENT_METHODS.find((p) => p.value === value)?.label ?? value;
 }
 

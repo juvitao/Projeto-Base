@@ -1,42 +1,23 @@
-import { useState, useEffect, useMemo } from "react";
-import {
-    Sheet,
-    SheetContent,
-    SheetHeader,
-    SheetTitle,
-} from "@/components/ui/sheet";
+import { useEffect, useMemo, useState } from "react";
+import { ChevronDown, Loader2, Minus, Plus, Search, Trash2 } from "lucide-react";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
-import {
-    Select,
-    SelectContent,
-    SelectItem,
-    SelectTrigger,
-    SelectValue,
-} from "@/components/ui/select";
-import { ScrollArea } from "@/components/ui/scroll-area";
-import { Separator } from "@/components/ui/separator";
-import {
-    Plus,
-    Trash2,
-    Loader2,
-    Search,
-    ShoppingCart,
-} from "lucide-react";
+import { Textarea } from "@/components/ui/textarea";
 import { formatBRL } from "@/lib/financial-utils";
 import { useInventory, type ItemDeEstoque } from "@/hooks/useInventory";
-import { ClientPicker } from "@/components/shared/ClientPicker";
-import { Textarea } from "@/components/ui/textarea";
 import { useSaleActions } from "@/hooks/useSales";
 import { useToast } from "@/hooks/use-toast";
 import { traduzErro } from "@/lib/errors";
 import type { Client } from "@/hooks/useClients";
-import { MoneyInput } from "@/components/shared/MoneyInput";
+import { ClientPicker } from "@/components/shared/ClientPicker";
+import { FormSheet } from "@/components/shared/FormSheet";
 import { LoadError } from "@/components/shared/LoadError";
-import { addDays, brazilDayToTimestamp, getTodayStringInBrazil } from "@/lib/dateUtils";
+import { MoneyInput } from "@/components/shared/MoneyInput";
+import { addDays, brazilDayToTimestamp, formatDateBR, getTodayStringInBrazil } from "@/lib/dateUtils";
 import { saleSchema } from "@/lib/schemas/sale";
 import { primeiraMensagem } from "@/lib/schemas/common";
+import { cn } from "@/lib/utils";
 
 interface CartItem {
     id: string;
@@ -55,6 +36,8 @@ interface Installment {
 interface Props {
     open: boolean;
     onClose: () => void;
+    /** Cliente já escolhida, quando a venda começa pela ficha dela. */
+    initialClient?: Client | null;
 }
 
 const PAYMENT_OPTIONS = [
@@ -67,60 +50,121 @@ const PAYMENT_OPTIONS = [
 
 const FORMAS_DA_ENTRADA = PAYMENT_OPTIONS.filter((p) => p.value !== "fiado");
 
+const MAX_PARCELAS = 24;
+
+const CLASSE_DO_LINK = "flex min-h-11 items-center gap-1 rounded-full px-1 text-sm font-medium text-primary transition-opacity hover:opacity-80 active:opacity-60 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring";
+
 let itemIdCounter = 0;
 
-export function SaleFormSheet({ open, onClose }: Props) {
+/** Escolha única em botões grandes, no lugar de select: todas as opções ficam à vista. */
+function Opcoes({ label, options, value, onChange }: { label: string; options: typeof PAYMENT_OPTIONS; value: string; onChange: (v: string) => void }) {
+    return (
+        <div role="group" aria-label={label} className="grid grid-cols-2 gap-2">
+            {options.map((o, i) => (
+                <button
+                    key={o.value}
+                    type="button"
+                    aria-pressed={value === o.value}
+                    onClick={() => onChange(o.value)}
+                    className={cn(
+                        "h-12 rounded-lg border text-base font-medium transition-[transform,background-color] duration-150 ease-out active:scale-[0.97] motion-reduce:transform-none focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring",
+                        value === o.value ? "border-primary bg-primary-soft text-primary-soft-foreground" : "border-border bg-card hover:bg-muted",
+                        options.length % 2 === 1 && i === options.length - 1 && "col-span-2",
+                    )}
+                >
+                    {o.label}
+                </button>
+            ))}
+        </div>
+    );
+}
+
+/** Menos, número e mais, com botões de 44 px. No mínimo, o menos vira "tirar" quando há `onRemove`. */
+function Contador({ label, value, min, max, onChange, onRemove }: { label: string; value: number; min: number; max: number; onChange: (v: number) => void; onRemove?: () => void }) {
+    const noMinimo = value <= min;
+    return (
+        <div role="group" aria-label={label} className="flex items-center gap-1">
+            {noMinimo && onRemove ? (
+                <Button type="button" variant="outline" size="icon" aria-label="Tirar da venda" className="text-destructive-text" onClick={onRemove}>
+                    <Trash2 />
+                </Button>
+            ) : (
+                <Button type="button" variant="outline" size="icon" aria-label="Diminuir" disabled={noMinimo} onClick={() => onChange(value - 1)}>
+                    <Minus />
+                </Button>
+            )}
+            <span aria-live="polite" className="w-10 text-center text-base font-semibold tabular-nums">{value}</span>
+            <Button type="button" variant="outline" size="icon" aria-label="Aumentar" disabled={value >= max} onClick={() => onChange(value + 1)}>
+                <Plus />
+            </Button>
+        </div>
+    );
+}
+
+function Secao({ titulo, children }: { titulo?: string; children: React.ReactNode }) {
+    return (
+        <section className="space-y-3 border-t border-border pt-4 first:border-t-0 first:pt-0">
+            {titulo && <h3 className="text-base font-semibold">{titulo}</h3>}
+            {children}
+        </section>
+    );
+}
+
+/** Folha da venda: quem comprou, o que levou e como vai pagar, com um botão só no fim, que mostra o total. */
+export function SaleFormSheet({ open, onClose, initialClient = null }: Props) {
     const { toast } = useToast();
     const { createSale } = useSaleActions();
-    // Client
     const [selectedClient, setSelectedClient] = useState<Client | null>(null);
 
-    // Cart
     const [cartItems, setCartItems] = useState<CartItem[]>([]);
     const [productQuery, setProductQuery] = useState("");
     const { inventory, error: inventoryError, refetch: refetchInventory } = useInventory();
     const availableInventory = inventory.filter(i => i.quantity > 0 && !i.archived_at);
 
-    // Payment
     const [paymentMethod, setPaymentMethod] = useState("dinheiro");
     const [saleDate, setSaleDate] = useState(getTodayStringInBrazil);
     const [discount, setDiscount] = useState<number | null>(null);
+    const [descontoAberto, setDescontoAberto] = useState(false);
 
-    // Installments
     const [numInstallments, setNumInstallments] = useState(2);
     const [downPayment, setDownPayment] = useState<number | null>(null);
     const [downPaymentMethod, setDownPaymentMethod] = useState("dinheiro");
     const [notes, setNotes] = useState("");
     const [firstInstallmentDate, setFirstInstallmentDate] = useState("");
     const [installments, setInstallments] = useState<Installment[]>([]);
+    const [datasAbertas, setDatasAbertas] = useState(false);
+    const [maisOpcoes, setMaisOpcoes] = useState(false);
 
     const [isSubmitting, setIsSubmitting] = useState(false);
     const [formError, setFormError] = useState<string | null>(null);
 
-    // Init
+    // Cada abertura começa limpa
     useEffect(() => {
         if (open) {
-            setSelectedClient(null);
+            setSelectedClient(initialClient);
             setCartItems([]);
+            setProductQuery("");
             setPaymentMethod("dinheiro");
             setSaleDate(getTodayStringInBrazil());
             setDiscount(null);
+            setDescontoAberto(false);
             setNumInstallments(2);
             setDownPayment(null);
             setDownPaymentMethod("dinheiro");
             setNotes("");
             setFirstInstallmentDate("");
             setInstallments([]);
+            setDatasAbertas(false);
+            setMaisOpcoes(false);
             setFormError(null);
         }
-    }, [open]);
+    }, [open, initialClient]);
 
-    // Filtered inventory for product search
-    const filteredInventory = productQuery.length >= 2
-        ? availableInventory.filter(i => i.product_name.toLowerCase().includes(productQuery.toLowerCase()))
+    const termo = productQuery.trim().toLowerCase();
+    const filteredInventory = termo.length >= 2
+        ? availableInventory.filter(i => i.product_name.toLowerCase().includes(termo))
         : [];
 
-    // Totals
     const subtotal = useMemo(
         () => cartItems.reduce((sum, i) => sum + i.quantity * i.unit_price, 0),
         [cartItems]
@@ -129,7 +173,7 @@ export function SaleFormSheet({ open, onClose }: Props) {
     const downPaymentNum = downPayment ?? 0;
     const total = Math.max(0, subtotal - discountNum);
 
-    // Generate installments when fiado settings change
+    // As parcelas são refeitas sempre que muda o total, a entrada, a quantidade ou o primeiro vencimento
     useEffect(() => {
         if (paymentMethod !== "fiado" || !firstInstallmentDate || numInstallments < 1) {
             setInstallments([]);
@@ -155,23 +199,28 @@ export function SaleFormSheet({ open, onClose }: Props) {
     const installmentsTotal = installments.reduce((s, i) => s + i.amount, 0) + downPaymentNum;
     const installmentsMatch = paymentMethod !== "fiado" || Math.abs(installmentsTotal - total) < 0.02;
 
-    // Cart actions
-    const addCartItem = (invItem?: ItemDeEstoque) => {
-        setCartItems((prev) => [
-            ...prev,
-            {
-                id: String(++itemIdCounter),
-                inventory_id: invItem?.id ?? null,
-                name: invItem?.product_name ?? "",
-                quantity: 1,
-                unit_price: invItem?.sale_price ?? 0,
-                max_qty: invItem?.quantity ?? 999,
-            },
-        ]);
+    /** Produto do estoque que já está na venda ganha mais uma unidade em vez de uma linha repetida. */
+    const addCartItem = (invItem: ItemDeEstoque | null) => {
+        setCartItems((prev) => {
+            if (invItem && prev.some((i) => i.inventory_id === invItem.id)) {
+                return prev.map((i) => (i.inventory_id === invItem.id ? { ...i, quantity: Math.min(i.quantity + 1, i.max_qty) } : i));
+            }
+            return [
+                ...prev,
+                {
+                    id: String(++itemIdCounter),
+                    inventory_id: invItem?.id ?? null,
+                    name: invItem?.product_name ?? productQuery.trim(),
+                    quantity: 1,
+                    unit_price: invItem?.sale_price ?? 0,
+                    max_qty: invItem?.quantity ?? 999,
+                },
+            ];
+        });
         setProductQuery("");
     };
 
-    const updateCartItem = (id: string, field: keyof CartItem, value: string | number) => {
+    const updateCartItem = (id: string, field: "quantity" | "unit_price", value: number) => {
         setCartItems((prev) =>
             prev.map((item) => (item.id === id ? { ...item, [field]: value } : item))
         );
@@ -181,8 +230,24 @@ export function SaleFormSheet({ open, onClose }: Props) {
         setCartItems((prev) => prev.filter((item) => item.id !== id));
     };
 
-    // Submit
+    const mudarParcela = (indice: number, mudanca: Partial<Installment>) => {
+        setInstallments((atuais) => atuais.map((p, i) => (i === indice ? { ...p, ...mudanca } : p)));
+    };
+
     const canSubmit = selectedClient && cartItems.length > 0 && total > 0 && installmentsMatch;
+
+    // O botão desativado sempre diz o que falta
+    const oQueFalta = cartItems.length === 0
+        ? "Escolha o que ela levou."
+        : total <= 0
+            ? "Ponha o valor do produto."
+            : !selectedClient
+                ? "Escolha quem comprou."
+                : paymentMethod === "fiado" && !firstInstallmentDate
+                    ? "Escolha o primeiro vencimento do fiado."
+                    : !installmentsMatch
+                        ? "A entrada mais as parcelas não fecham com o total."
+                        : null;
 
     const handleSubmit = async () => {
         if (!canSubmit || !selectedClient) return;
@@ -230,296 +295,223 @@ export function SaleFormSheet({ open, onClose }: Props) {
         }
     };
 
+    const primeira = installments[0];
+    const parcelasIguais = installments.every((p) => Math.abs(p.amount - (primeira?.amount ?? 0)) < 0.02);
+
     return (
-        <>
-            <Sheet open={open} onOpenChange={(v) => !v && onClose()}>
-                <SheetContent className="w-full sm:max-w-lg p-0 flex flex-col overflow-hidden">
-                    <SheetHeader className="px-5 py-4 border-b bg-muted/30">
-                        <SheetTitle className="flex items-center gap-2.5 text-lg font-semibold tracking-tight">
-                            <ShoppingCart className="h-5 w-5 text-primary" /> Nova venda
-                        </SheetTitle>
-                    </SheetHeader>
+        <FormSheet
+            open={open}
+            onClose={onClose}
+            busy={isSubmitting}
+            title="Nova venda"
+            data-testid="nova-venda"
+            footer={
+                <>
+                    {(formError || oQueFalta) && (
+                        <p role={formError ? "alert" : undefined} className={cn("text-center text-sm", formError ? "text-destructive-text" : "text-muted-foreground")}>
+                            {formError ?? oQueFalta}
+                        </p>
+                    )}
+                    <Button type="button" onClick={handleSubmit} disabled={!canSubmit || isSubmitting}>
+                        {isSubmitting && <Loader2 className="animate-spin" />}
+                        {isSubmitting ? "Salvando..." : `Concluir venda de ${formatBRL(total)}`}
+                    </Button>
+                </>
+            }
+        >
+            <Secao>
+                <ClientPicker label="Quem comprou" value={selectedClient} onChange={setSelectedClient} useExistingLabel="Usar esta cliente na venda" />
+            </Secao>
 
-                    <ScrollArea className="flex-1">
-                        <div className="p-4 sm:p-5 space-y-6 pb-48">
-                            {/* ==================== CLIENTE ==================== */}
-                            <section>
-                                <ClientPicker value={selectedClient} onChange={setSelectedClient} useExistingLabel="Usar esta cliente na venda" />
-                            </section>
+            <Secao titulo="O que levou">
+                {inventoryError && <LoadError what="o estoque" message={inventoryError} onRetry={refetchInventory} />}
 
-                            <Separator />
+                {cartItems.map((item) => (
+                    <div key={item.id} data-testid="item-da-venda" className="space-y-3 rounded-lg border border-border bg-card p-3">
+                        <div className="flex items-start justify-between gap-3">
+                            <div className="min-w-0">
+                                <p className="break-words text-base font-medium">{item.name}</p>
+                                <p className="text-sm text-muted-foreground">
+                                    {item.inventory_id ? `${item.max_qty} no estoque` : "Fora do estoque"}
+                                </p>
+                            </div>
+                            <p className="shrink-0 text-base font-semibold tabular-nums">{formatBRL(item.quantity * item.unit_price)}</p>
+                        </div>
+                        <div className="flex items-end justify-between gap-3">
+                            <Contador
+                                label={`Quantidade de ${item.name}`}
+                                value={item.quantity}
+                                min={1}
+                                max={item.max_qty}
+                                onChange={(v) => updateCartItem(item.id, "quantity", v)}
+                                onRemove={() => removeCartItem(item.id)}
+                            />
+                            <div className="w-32 space-y-1">
+                                <Label htmlFor={`valor-${item.id}`} className="text-caption text-muted-foreground">Valor de cada</Label>
+                                <MoneyInput
+                                    id={`valor-${item.id}`}
+                                    value={item.unit_price || null}
+                                    onChange={(v) => updateCartItem(item.id, "unit_price", v ?? 0)}
+                                />
+                            </div>
+                        </div>
+                    </div>
+                ))}
 
-                            {/* ==================== CARRINHO ==================== */}
-                            <section className="space-y-3">
-                                <Label className="text-sm font-semibold">Produtos</Label>
-                                {inventoryError && <LoadError what="o estoque" message={inventoryError} onRetry={refetchInventory} />}
+                <div className="space-y-2">
+                    <div className="relative">
+                        <Search className="pointer-events-none absolute left-3 top-1/2 size-5 -translate-y-1/2 text-muted-foreground" aria-hidden />
+                        <Input
+                            aria-label="Nome do produto"
+                            placeholder={cartItems.length > 0 ? "Buscar outro produto" : "Buscar produto pelo nome"}
+                            value={productQuery}
+                            onChange={(e) => setProductQuery(e.target.value)}
+                            className="pl-10"
+                            autoComplete="off"
+                        />
+                    </div>
+                    {termo.length >= 2 && (
+                        <div data-testid="produtos-achados" className="max-h-64 divide-y divide-border overflow-y-auto rounded-lg border border-border bg-card">
+                            {filteredInventory.map((inv) => (
+                                <button
+                                    key={inv.id}
+                                    type="button"
+                                    className="flex min-h-14 w-full items-center justify-between gap-3 px-3 py-2 text-left transition-colors hover:bg-muted active:bg-border focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-inset focus-visible:ring-ring"
+                                    onClick={() => addCartItem(inv)}
+                                >
+                                    <span className="min-w-0">
+                                        <span className="block break-words text-base font-medium">{inv.product_name}</span>
+                                        {inv.brand_name && <span className="block text-sm text-muted-foreground">{inv.brand_name}</span>}
+                                    </span>
+                                    <span className="shrink-0 text-right">
+                                        <span className="block text-base font-semibold tabular-nums">{formatBRL(inv.sale_price)}</span>
+                                        <span className="block text-sm text-muted-foreground tabular-nums">{inv.quantity} no estoque</span>
+                                    </span>
+                                </button>
+                            ))}
+                            {filteredInventory.length === 0 && (
+                                <p className="px-3 py-3 text-sm text-muted-foreground">Nenhum produto com esse nome no estoque.</p>
+                            )}
+                            <button
+                                type="button"
+                                className="flex min-h-12 w-full items-center gap-2 px-3 py-2 text-left text-sm font-medium text-primary transition-colors hover:bg-muted active:bg-border focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-inset focus-visible:ring-ring"
+                                onClick={() => addCartItem(null)}
+                            >
+                                <Plus className="size-4 shrink-0" aria-hidden />
+                                <span className="min-w-0 break-words">Vender "{productQuery.trim()}" sem tirar do estoque</span>
+                            </button>
+                        </div>
+                    )}
+                </div>
 
-                                {cartItems.map((item) => (
-                                    <div key={item.id} className="flex gap-2 items-start bg-muted/30 p-3 rounded-lg">
-                                        <div className="flex-1 space-y-2">
-                                            <Input
-                                                placeholder="Nome do produto"
-                                                value={item.name}
-                                                onChange={(e) => updateCartItem(item.id, "name", e.target.value)}
-                                            />
-                                            <div className="grid grid-cols-3 gap-2">
-                                                <div>
-                                                    <Label className="text-caption text-muted-foreground">Qtd</Label>
-                                                    <Input
-                                                        type="number"
-                                                        min="1"
-                                                        value={item.quantity}
-                                                        onChange={(e) => updateCartItem(item.id, "quantity", parseInt(e.target.value) || 1)}
-                                                    />
-                                                </div>
-                                                <div>
-                                                    <Label className="text-caption text-muted-foreground">Valor de cada</Label>
-                                                    <MoneyInput
-                                                        value={item.unit_price || null}
-                                                        onChange={(v) => updateCartItem(item.id, "unit_price", v ?? 0)}
-                                                    />
-                                                </div>
-                                                <div>
-                                                    <Label className="text-caption text-muted-foreground">Subtotal</Label>
-                                                    <div className="flex h-12 items-center text-base font-medium tabular-nums">
-                                                        {formatBRL(item.quantity * item.unit_price)}
-                                                    </div>
-                                                </div>
-                                            </div>
-                                        </div>
-                                        <Button type="button" variant="ghost" size="icon" className="text-destructive-text shrink-0 hover:bg-muted" title="Tirar da venda" aria-label={`Tirar ${item.name || "produto"} da venda`} onClick={() => removeCartItem(item.id)}>
-                                            <Trash2 className="h-3.5 w-3.5" />
-                                        </Button>
+                {cartItems.length > 0 && (
+                    descontoAberto || discountNum > 0 ? (
+                        <div className="space-y-1.5">
+                            <Label htmlFor="venda-desconto" className="text-sm font-medium">Desconto</Label>
+                            <MoneyInput id="venda-desconto" value={discount} onChange={setDiscount} />
+                            <p className="text-caption text-muted-foreground tabular-nums">Sem desconto: {formatBRL(subtotal)}</p>
+                        </div>
+                    ) : (
+                        <button type="button" className={CLASSE_DO_LINK} onClick={() => setDescontoAberto(true)}>Dar desconto</button>
+                    )
+                )}
+            </Secao>
+
+            <Secao titulo="Como vai pagar">
+                <Opcoes label="Forma de pagamento" options={PAYMENT_OPTIONS} value={paymentMethod} onChange={setPaymentMethod} />
+
+                {paymentMethod === "fiado" && (
+                    <div className="space-y-4 rounded-lg border border-border bg-card p-3">
+                        <div className="space-y-1.5">
+                            <Label htmlFor="venda-entrada" className="text-sm font-medium">Entrada (opcional)</Label>
+                            <MoneyInput id="venda-entrada" value={downPayment} onChange={setDownPayment} />
+                            {downPaymentNum >= total && total > 0 && (
+                                <p role="alert" className="text-caption text-destructive-text">A entrada precisa ser menor que o total da venda.</p>
+                            )}
+                        </div>
+                        {downPaymentNum > 0 && (
+                            <div className="space-y-1.5">
+                                <p className="text-sm font-medium">Como ela pagou a entrada</p>
+                                <Opcoes label="Forma de pagamento da entrada" options={FORMAS_DA_ENTRADA} value={downPaymentMethod} onChange={setDownPaymentMethod} />
+                            </div>
+                        )}
+                        <div className="flex items-center justify-between gap-3">
+                            <p className="text-sm font-medium">Em quantas vezes</p>
+                            <Contador label="Em quantas vezes" value={numInstallments} min={1} max={MAX_PARCELAS} onChange={setNumInstallments} />
+                        </div>
+                        <div className="space-y-1.5">
+                            <Label htmlFor="venda-primeiro-vencimento" className="text-sm font-medium">Primeiro vencimento</Label>
+                            <Input id="venda-primeiro-vencimento" type="date" value={firstInstallmentDate} onChange={(e) => setFirstInstallmentDate(e.target.value)} />
+                        </div>
+
+                        {primeira && (
+                            <div className="space-y-2 border-t border-border pt-3">
+                                <p data-testid="previa-das-parcelas" className="text-base font-medium">
+                                    {installments.length === 1
+                                        ? `1 parcela de ${formatBRL(primeira.amount)} para ${formatDateBR(primeira.due_date)}`
+                                        : parcelasIguais
+                                            ? `${installments.length} parcelas de ${formatBRL(primeira.amount)}, a primeira em ${formatDateBR(primeira.due_date)}`
+                                            : `${installments.length} parcelas, a primeira de ${formatBRL(primeira.amount)} em ${formatDateBR(primeira.due_date)}`}
+                                </p>
+                                <button type="button" className={CLASSE_DO_LINK} aria-expanded={datasAbertas} onClick={() => setDatasAbertas((v) => !v)}>
+                                    Mudar datas e valores
+                                    <ChevronDown className={cn("size-4 transition-transform", datasAbertas && "rotate-180")} aria-hidden />
+                                </button>
+                                {datasAbertas && installments.map((inst, i) => (
+                                    <div key={i} className="flex items-center gap-2">
+                                        <span className="w-6 shrink-0 text-sm text-muted-foreground">{i + 1}ª</span>
+                                        <Input
+                                            type="date"
+                                            aria-label={`Vencimento da ${i + 1}ª parcela`}
+                                            value={inst.due_date}
+                                            onChange={(e) => mudarParcela(i, { due_date: e.target.value })}
+                                            className="min-w-0 flex-1"
+                                        />
+                                        <MoneyInput
+                                            aria-label={`Valor da ${i + 1}ª parcela`}
+                                            value={inst.amount}
+                                            onChange={(v) => mudarParcela(i, { amount: v ?? 0 })}
+                                            className="w-28 shrink-0"
+                                        />
                                     </div>
                                 ))}
-
-                                {/* Add from inventory */}
-                                <div className="relative">
-                                    <Search className="absolute left-3 top-1/2 -translate-y-1/2 h-4 w-4 text-muted-foreground" />
-                                    <Input
-                                        placeholder="Buscar no seu estoque..."
-                                        value={productQuery}
-                                        onChange={(e) => setProductQuery(e.target.value)}
-                                        className="pl-9"
-                                    />
-                                    {productQuery.length >= 2 && (
-                                        <div className="absolute z-50 top-full left-0 right-0 mt-1.5 bg-popover border border-border/50 rounded-xl shadow-xl max-h-52 overflow-auto p-1 flex flex-col">
-                                            {filteredInventory.map((inv) => (
-                                                <button
-                                                    key={inv.id}
-                                                    className="w-full text-left px-3 py-2.5 hover:bg-primary-soft rounded-lg text-sm transition-colors flex items-center justify-between gap-2"
-                                                    onClick={() => addCartItem(inv)}
-                                                >
-                                                    <div className="min-w-0">
-                                                        <span className="font-medium block truncate">{inv.product_name}</span>
-                                                        <span className="text-caption text-muted-foreground">
-                                                            {inv.brand_name}
-                                                        </span>
-                                                    </div>
-                                                    <div className="text-right shrink-0">
-                                                        <span className="text-caption font-semibold text-primary block">{formatBRL(inv.sale_price)}</span>
-                                                        <span className="text-caption text-muted-foreground">{inv.quantity} disp.</span>
-                                                    </div>
-                                                </button>
-                                            ))}
-                                            <button
-                                                className={`w-full text-left px-3 py-2.5 hover:bg-primary-soft rounded-lg text-sm transition-colors flex items-center gap-2 font-medium text-primary ${filteredInventory.length > 0 ? "border-t border-border/50 mt-1 pt-2.5 rounded-t-none" : ""}`}
-                                                onClick={() => {
-                                                    setCartItems((prev) => [
-                                                        ...prev,
-                                                        {
-                                                            id: String(++itemIdCounter),
-                                                            inventory_id: null,
-                                                            name: productQuery.trim(),
-                                                            quantity: 1,
-                                                            unit_price: 0,
-                                                            max_qty: 999,
-                                                        },
-                                                    ]);
-                                                    setProductQuery("");
-                                                }}
-                                            >
-                                                <Plus className="w-4 h-4 shrink-0" />
-                                                <span className="truncate">Adicionar "{productQuery}" (Sem Estoque)</span>
-                                            </button>
-                                        </div>
-                                    )}
-                                </div>
-                            </section>
-
-                            <Separator />
-
-                            {/* ==================== TOTAIS ==================== */}
-                            <section className="space-y-2">
-                                <div className="flex justify-between text-sm">
-                                    <span className="text-muted-foreground">Subtotal</span>
-                                    <span>{formatBRL(subtotal)}</span>
-                                </div>
-                                <div className="flex items-center gap-2">
-                                    <Label className="text-sm text-muted-foreground shrink-0">Desconto</Label>
-                                    <MoneyInput value={discount} onChange={setDiscount} className="w-28 ml-auto" />
-                                </div>
-                                <div className="flex justify-between text-lg font-semibold">
-                                    <span>Total</span>
-                                    <span className="text-primary">{formatBRL(total)}</span>
-                                </div>
-                            </section>
-
-                            <Separator />
-
-                            {/* ==================== PAGAMENTO ==================== */}
-                            <section className="space-y-3">
-                                <Label className="text-sm font-semibold">Pagamento</Label>
-                                <div className="grid grid-cols-2 gap-3">
-                                    <div className="space-y-1">
-                                        <Label className="text-caption text-muted-foreground">Data da venda</Label>
-                                        <Input type="date" value={saleDate} onChange={(e) => setSaleDate(e.target.value)} />
-                                    </div>
-                                    <div className="space-y-1">
-                                        <Label className="text-caption text-muted-foreground">Método</Label>
-                                        <Select value={paymentMethod} onValueChange={setPaymentMethod}>
-                                            <SelectTrigger>
-                                                <SelectValue />
-                                            </SelectTrigger>
-                                            <SelectContent>
-                                                {PAYMENT_OPTIONS.map((p) => (
-                                                    <SelectItem key={p.value} value={p.value}>{p.label}</SelectItem>
-                                                ))}
-                                            </SelectContent>
-                                        </Select>
-                                    </div>
-                                </div>
-
-                                {/* Fiado: entrada e parcelas */}
-                                {paymentMethod === "fiado" && (
-                                    <div className="space-y-3 bg-muted/30 p-3 rounded-lg">
-                                        <p className="text-caption font-semibold text-warning">Fiado parcelado</p>
-                                        <div className="grid grid-cols-3 gap-2">
-                                            <div className="space-y-1">
-                                                <Label className="text-caption">Parcelas</Label>
-                                                <Input
-                                                    type="number"
-                                                    min="1"
-                                                    max="24"
-                                                    value={numInstallments}
-                                                    onChange={(e) => setNumInstallments(parseInt(e.target.value) || 1)}
-                                                />
-                                            </div>
-                                            <div className="space-y-1">
-                                                <Label className="text-caption">Entrada</Label>
-                                                <MoneyInput value={downPayment} onChange={setDownPayment} />
-                                            </div>
-                                            <div className="space-y-1">
-                                                <Label className="text-caption">1ª parcela</Label>
-                                                <Input
-                                                    type="date"
-                                                    value={firstInstallmentDate}
-                                                    onChange={(e) => setFirstInstallmentDate(e.target.value)}
-                                                />
-                                            </div>
-                                        </div>
-
-                                        {downPaymentNum > 0 && (
-                                            <div className="space-y-1">
-                                                <Label className="text-caption">Como ela pagou a entrada</Label>
-                                                <Select value={downPaymentMethod} onValueChange={setDownPaymentMethod}>
-                                                    <SelectTrigger aria-label="Forma de pagamento da entrada">
-                                                        <SelectValue />
-                                                    </SelectTrigger>
-                                                    <SelectContent>
-                                                        {FORMAS_DA_ENTRADA.map((p) => (
-                                                            <SelectItem key={p.value} value={p.value}>{p.label}</SelectItem>
-                                                        ))}
-                                                    </SelectContent>
-                                                </Select>
-                                            </div>
-                                        )}
-                                        {downPaymentNum >= total && total > 0 && (
-                                            <p role="alert" className="text-caption text-destructive-text">A entrada precisa ser menor que o total da venda.</p>
-                                        )}
-
-                                        {/* Installments list */}
-                                        {installments.length > 0 && (
-                                            <div className="space-y-2 mt-2">
-                                                <p className="text-caption text-muted-foreground">Parcelas combinadas</p>
-                                                {downPaymentNum > 0 && (
-                                                    <div className="flex justify-between text-caption bg-primary-soft px-2 py-1.5 rounded">
-                                                        <span className="text-primary">Entrada</span>
-                                                        <span className="font-medium">{formatBRL(downPaymentNum)}</span>
-                                                    </div>
-                                                )}
-                                                {installments.map((inst, i) => (
-                                                    <div key={i} className="flex items-center gap-2">
-                                                        <span className="text-caption text-muted-foreground w-8 shrink-0">{i + 1}ª</span>
-                                                        <Input
-                                                            type="date"
-                                                            value={inst.due_date}
-                                                            onChange={(e) => {
-                                                                const updated = [...installments];
-                                                                updated[i] = { ...updated[i], due_date: e.target.value };
-                                                                setInstallments(updated);
-                                                            }}
-                                                            className="flex-1"
-                                                        />
-                                                        <MoneyInput
-                                                            value={inst.amount}
-                                                            onChange={(v) => {
-                                                                const updated = [...installments];
-                                                                updated[i] = { ...updated[i], amount: v ?? 0 };
-                                                                setInstallments(updated);
-                                                            }}
-                                                            className="w-24"
-                                                        />
-                                                    </div>
-                                                ))}
-                                                <div className={`text-caption font-semibold flex justify-between pt-1 border-t ${installmentsMatch ? "text-primary" : "text-destructive-text"}`}>
-                                                    <span>Entrada mais parcelas</span>
-                                                    <span>{formatBRL(installmentsTotal)}</span>
-                                                </div>
-                                                {!installmentsMatch && (
-                                                    <p className="text-caption text-destructive-text">A entrada mais as parcelas não fecham com o total da venda ({formatBRL(total)}).</p>
-                                                )}
-                                            </div>
-                                        )}
-                                    </div>
+                                {!installmentsMatch && (
+                                    <p role="alert" className="text-caption text-destructive-text">
+                                        A entrada mais as parcelas somam {formatBRL(installmentsTotal)}, e a venda é de {formatBRL(total)}.
+                                    </p>
                                 )}
-
-                                <div className="space-y-1">
-                                    <Label htmlFor="venda-observacao" className="text-caption text-muted-foreground">Observação</Label>
-                                    <Textarea
-                                        id="venda-observacao"
-                                        placeholder="Ex.: entregar sábado"
-                                        value={notes}
-                                        onChange={(e) => setNotes(e.target.value)}
-                                        rows={2}
-                                        maxLength={500}
-                                        className="resize-none"
-                                    />
-                                </div>
-                            </section>
-                        </div>
-                    </ScrollArea>
-
-                    {/* Footer */}
-                    <div className="border-t p-4 space-y-2">
-                        <Button
-                            className="w-full h-11 font-semibold"
-                            onClick={handleSubmit}
-                            disabled={!canSubmit || isSubmitting}
-                        >
-                            {isSubmitting ? (
-                                <><Loader2 className="mr-2 h-4 w-4 animate-spin" /> Salvando...</>
-                            ) : (
-                                <>Finalizar venda · {formatBRL(total)}</>
-                            )}
-                        </Button>
-                        {formError && <p role="alert" className="text-center text-caption text-destructive-text">{formError}</p>}
-                        {!installmentsMatch && paymentMethod === "fiado" && (
-                            <p className="text-center text-caption text-destructive-text">Ajuste as parcelas para fechar com o total</p>
+                            </div>
                         )}
                     </div>
-                </SheetContent>
-            </Sheet>
-        </>
+                )}
+            </Secao>
+
+            <section className="space-y-4 border-t border-border pt-2">
+                <button type="button" className={CLASSE_DO_LINK} aria-expanded={maisOpcoes} onClick={() => setMaisOpcoes((v) => !v)}>
+                    Mais opções
+                    <ChevronDown className={cn("size-4 transition-transform", maisOpcoes && "rotate-180")} aria-hidden />
+                </button>
+                {maisOpcoes && (
+                    <>
+                        <div className="space-y-1.5">
+                            <Label htmlFor="venda-data" className="text-sm font-medium">Data da venda</Label>
+                            <Input id="venda-data" type="date" value={saleDate} onChange={(e) => setSaleDate(e.target.value)} />
+                        </div>
+                        <div className="space-y-1.5">
+                            <Label htmlFor="venda-observacao" className="text-sm font-medium">Anotação</Label>
+                            <Textarea
+                                id="venda-observacao"
+                                placeholder="Ex.: entregar sábado"
+                                value={notes}
+                                onChange={(e) => setNotes(e.target.value)}
+                                rows={2}
+                                maxLength={500}
+                                className="resize-none"
+                            />
+                        </div>
+                    </>
+                )}
+            </section>
+        </FormSheet>
     );
 }

@@ -32,6 +32,9 @@ Onde este trecho diverge das seções 2.6, 3 e 4, vale este trecho.
 - **Linha:** `ListRow` sem `to` e sem `onClick` é linha parada, sem seta.
 - **Vazio e erro:** `EmptyState` e `LoadError` ocupam uma linha (ícone, frase, próximo passo). `ListSkeleton` é a espera de lista.
 - **Folha:** `shared/FormSheet` é o único componente de detalhe e formulário (440 px pela direita no computador, gaveta de baixo no celular, sobre `ui/sheet`). `ui/dialog` central fica só até cada tela migrar.
+- **Vendas (grade de 1120 px):** card "Vendido este mês" com "Vendido hoje", card "Dinheiro das vendas do mês" (já entrou, falta receber) e um card só com a lista, separada por dia em faixas; pílulas "Feitas" e "Canceladas" só quando há cancelada. A venda abre em folha.
+- **Nova venda (folha):** "Quem comprou", "O que levou" (a busca mostra preço e quantidade no estoque; item com menos, número, mais e valor de cada), "Como vai pagar" em botões, "Mais opções" fechado e um botão só, "Concluir venda de R$ X", com o motivo escrito em cima quando está desativado.
+- **Clientes (uma coluna de 720 px):** um card com busca, pílulas e lista; um card "Importar clientes". Ficha, cadastro e importação em folha (`ClientDetailSheet`, `ClientFormDialog`, `BulkClientImportSheet`).
 - **Início:** cabeçalho "Início" com a data por extenso; cards Vendi hoje com atalhos, Cobrar hoje, Loja em resumo, Últimas vendas, Acabando no estoque e Pessoal.
 
 ---

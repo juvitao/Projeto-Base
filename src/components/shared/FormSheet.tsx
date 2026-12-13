@@ -44,14 +44,20 @@ export function FormSheet({ open, onClose, title, description, footer, onSubmit,
             <SheetContent
                 side={computador ? "right" : "bottom"}
                 data-testid={testId}
+                // A folha abre sem pôr o cursor no primeiro campo (no celular isso sobe o teclado por cima de tudo); campo com autoFocus continua valendo
+                onOpenAutoFocus={(e) => {
+                    e.preventDefault();
+                    const folha = e.currentTarget as HTMLElement;
+                    if (!folha.contains(document.activeElement)) folha.focus();
+                }}
                 {...(description ? {} : { "aria-describedby": undefined })}
                 className={cn(
-                    "flex flex-col gap-0 p-0",
+                    "flex flex-col gap-0 p-0 outline-none",
                     computador ? "w-[440px] max-w-full" : "max-h-[92dvh] rounded-t-3xl before:mx-auto before:mt-2 before:block before:h-1 before:w-9 before:shrink-0 before:rounded-full before:bg-border",
                 )}
             >
                 {onSubmit ? (
-                    <form onSubmit={onSubmit} noValidate className="flex min-h-0 flex-1 flex-col">{miolo}</form>
+                    <form onSubmit={(e) => { e.stopPropagation(); onSubmit(e); }} noValidate className="flex min-h-0 flex-1 flex-col">{miolo}</form>
                 ) : (
                     <div className="flex min-h-0 flex-1 flex-col">{miolo}</div>
                 )}
