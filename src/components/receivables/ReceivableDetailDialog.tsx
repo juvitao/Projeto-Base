@@ -37,6 +37,8 @@ export function ReceivableDetailDialog({ receivableId, onClose }: Props) {
     const [postponing, setPostponing] = useState(false);
     const [toReverse, setToReverse] = useState<RecebimentoDaParcela | null>(null);
     const [confirmDelete, setConfirmDelete] = useState(false);
+    // A marca [planilha:ID] é interna (evita importar duas vezes); não aparece para a Renata.
+    const observacao = parcela?.notes?.replace(/\s*\[planilha:[^\]]*\]/g, "").trim();
 
     if (!parcela) return null;
 
@@ -72,7 +74,7 @@ export function ReceivableDetailDialog({ receivableId, onClose }: Props) {
                 open
                 onClose={onClose}
                 title={parcela.client_name || "Sem cliente"}
-                description={`${tituloDaParcela(parcela)}${parcela.products ? `. ${parcela.products}` : ""}`}
+                description={tituloDaParcela(parcela)}
                 footer={aberta ? (
                     <>
                         <Button onClick={() => setReceiving(true)}>
@@ -110,8 +112,18 @@ export function ReceivableDetailDialog({ receivableId, onClose }: Props) {
                             Vencimento original: {formatDateBR(parcela.original_due_date)}. Adiada {parcela.deferral_count} {parcela.deferral_count === 1 ? "vez" : "vezes"}.
                         </p>
                     )}
-                    {parcela.notes && <p className="text-sm text-muted-foreground">Observação: {parcela.notes}</p>}
+                    {observacao && <p className="break-words text-sm text-muted-foreground">Observação: {observacao}</p>}
                 </div>
+
+                {parcela.products && (
+                    <details className="group rounded-2xl border border-border bg-card px-4 py-3">
+                        <summary className="cursor-pointer list-none text-sm font-medium hover:text-foreground/80">
+                            <span className="group-open:hidden">Ver produtos</span>
+                            <span className="hidden group-open:inline">Esconder produtos</span>
+                        </summary>
+                        <p className="mt-2 break-words text-sm leading-relaxed text-muted-foreground">{parcela.products}</p>
+                    </details>
+                )}
 
                 {isLoading ? (
                     <SectionCard title="O que já aconteceu" className="h-auto"><ListSkeleton /></SectionCard>

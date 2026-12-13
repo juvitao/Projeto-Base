@@ -3,7 +3,6 @@ import { FormSheet } from "@/components/shared/FormSheet";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
-import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from "@/components/ui/select";
 import { Loader2 } from "lucide-react";
 import { MoneyInput } from "@/components/shared/MoneyInput";
 import { useToast } from "@/hooks/use-toast";
@@ -13,13 +12,23 @@ import { getTodayStringInBrazil } from "@/lib/dateUtils";
 import { traduzErro } from "@/lib/errors";
 import { receivePaymentSchema } from "@/lib/schemas/receivable";
 import { primeiraMensagem } from "@/lib/schemas/common";
+import { cn } from "@/lib/utils";
 
 const FORMAS = [
-    { value: "dinheiro", label: "Dinheiro" },
     { value: "pix", label: "Pix" },
+    { value: "dinheiro", label: "Dinheiro" },
     { value: "debito", label: "Débito" },
     { value: "credito", label: "Crédito" },
 ];
+
+/** Valores que ela mais recebe picado; só aparecem os menores que o saldo. */
+const ATALHOS = [50, 100, 200, 500, 1000];
+
+const chip = (ativo: boolean) =>
+    cn(
+        "h-11 rounded-full border px-4 text-sm font-medium tabular-nums transition-colors active:scale-[0.97]",
+        ativo ? "border-primary bg-primary text-primary-foreground" : "border-border bg-card hover:bg-muted",
+    );
 
 interface Props {
     parcela: Parcela;
@@ -27,17 +36,19 @@ interface Props {
 }
 
 /**
- * Recebimento da parcela: vem com o saldo preenchido e aceita valor menor (pagamento parcial).
- * Quem usa só monta esta folha enquanto ela está aberta, então cada abertura começa limpa.
+ * Recebimento da parcela, em partes: ela escolhe só o que entrou agora (atalho, "Tudo" ou valor digitado)
+ * e a forma. O saldo restante continua na parcela. O teto (nunca mais que o saldo) é validado no schema e no banco.
  */
 export function ReceivePaymentSheet({ parcela, onClose }: Props) {
     const { toast } = useToast();
     const { receivePayment } = useReceivableActions();
-    const [amount, setAmount] = useState<number | null>(parcela.balance);
-    const [method, setMethod] = useState("dinheiro");
+    const [amount, setAmount] = useState<number | null>(null);
+    const [method, setMethod] = useState("pix");
     const [paidOn, setPaidOn] = useState(getTodayStringInBrazil);
     const [formError, setFormError] = useState<string | null>(null);
     const [isSaving, setIsSaving] = useState(false);
+
+    const restante = amount != null && amount > 0 ? Math.round((parcela.balance - amount) * 100) / 100 : null;
 
     const confirmar = async (e: FormEvent) => {
         e.preventDefault();
@@ -75,26 +86,40 @@ export function ReceivePaymentSheet({ parcela, onClose }: Props) {
             busy={isSaving}
             onSubmit={confirmar}
             title={`Recebi de ${parcela.client_name}`}
-            description={`Falta receber ${formatBRL(parcela.balance)} nesta parcela. Se ela pagou só uma parte, mude o valor.`}
+            description={`Falta receber ${formatBRL(parcela.balance)}. Pode receber aos poucos: marque só o que entrou agora.`}
             footer={
-                <Button type="submit" disabled={isSaving}>
+                <Button type="submit" disabled={isSaving || !amount}>
                     {isSaving && <Loader2 className="animate-spin" />}
-                    Confirmar recebimento
+                    {amount ? `Confirmar ${formatBRL(amount)}` : "Escolha o valor"}
                 </Button>
             }
         >
-            <div className="space-y-1.5">
-                <Label htmlFor="recebi-valor">Quanto ela pagou</Label>
-                <MoneyInput id="recebi-valor" value={amount} onChange={setAmount} />
+            <div className="space-y-2">
+                <Label htmlFor="recebi-valor">Quanto entrou agora</Label>
+                <div className="flex flex-wrap gap-2">
+                    {ATALHOS.filter((v) => v < parcela.balance).map((v) => (
+                        <button key={v} type="button" className={chip(amount === v)} onClick={() => setAmount(v)}>
+                            {formatBRL(v)}
+                        </button>
+                    ))}
+                    <button type="button" className={chip(amount === parcela.balance)} onClick={() => setAmount(parcela.balance)}>
+                        Tudo · {formatBRL(parcela.balance)}
+                    </button>
+                </div>
+                <MoneyInput id="recebi-valor" value={amount} onChange={setAmount} placeholder="Ou digite outro valor" />
+                {restante != null && restante > 0 && (
+                    <p className="text-sm text-muted-foreground">Depois disso ainda falta {formatBRL(restante)}.</p>
+                )}
             </div>
-            <div className="space-y-1.5">
-                <Label htmlFor="recebi-forma">Como</Label>
-                <Select value={method} onValueChange={setMethod}>
-                    <SelectTrigger id="recebi-forma"><SelectValue /></SelectTrigger>
-                    <SelectContent>
-                        {FORMAS.map((f) => <SelectItem key={f.value} value={f.value}>{f.label}</SelectItem>)}
-                    </SelectContent>
-                </Select>
+            <div className="space-y-2">
+                <Label id="recebi-forma">Como ela pagou</Label>
+                <div className="flex flex-wrap gap-2" role="radiogroup" aria-labelledby="recebi-forma">
+                    {FORMAS.map((f) => (
+                        <button key={f.value} type="button" role="radio" aria-checked={method === f.value} className={chip(method === f.value)} onClick={() => setMethod(f.value)}>
+                            {f.label}
+                        </button>
+                    ))}
+                </div>
             </div>
             <div className="space-y-1.5">
                 <Label htmlFor="recebi-dia">Quando</Label>
