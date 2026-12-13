@@ -1,16 +1,22 @@
 import { useMemo, useState } from "react";
 import { useSearchParams } from "react-router-dom";
-import { ChevronRight, Loader2, Plus, Search } from "lucide-react";
+import { Camera, Package, Plus, Search } from "lucide-react";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
 import { useToast } from "@/hooks/use-toast";
 import { useInventory, useInventoryActions, type ItemDeEstoque } from "@/hooks/useInventory";
 import { StockEntryDialog } from "@/components/stock/StockEntryDialog";
-import { StockAdjustDialog } from "@/components/stock/StockAdjustDialog";
-import { StockEditDialog } from "@/components/stock/StockEditDialog";
+import { StockAdjustSheet } from "@/components/stock/StockAdjustSheet";
+import { StockEditSheet } from "@/components/stock/StockEditSheet";
 import { StockHistorySheet } from "@/components/stock/StockHistorySheet";
-import { StockItemDialog, type AcaoDoItem } from "@/components/stock/StockItemDialog";
+import { StockItemSheet, type AcaoDoItem } from "@/components/stock/StockItemSheet";
 import { StockTags } from "@/components/stock/StockTags";
+import { Page } from "@/components/shared/Page";
+import { SectionCard } from "@/components/shared/SectionCard";
+import { ListRow } from "@/components/shared/ListRow";
+import { ListSkeleton } from "@/components/shared/ListSkeleton";
+import { EmptyState } from "@/components/shared/EmptyState";
+import { FilterPills } from "@/components/shared/FilterPills";
 import { LoadError } from "@/components/shared/LoadError";
 import { ConfirmDeleteDialog } from "@/components/shared/ConfirmDeleteDialog";
 import { traduzErro } from "@/lib/errors";
@@ -19,18 +25,20 @@ import { formatBRL } from "@/lib/financial-utils";
 const FILTROS = ["todos", "acabando", "vencendo", "zerados"] as const;
 type Filtro = (typeof FILTROS)[number];
 
-const PILULAS: { id: Filtro; rotulo: string }[] = [
-    { id: "todos", rotulo: "Todos" },
-    { id: "acabando", rotulo: "Acabando" },
-    { id: "vencendo", rotulo: "Vencendo em 30 dias" },
-    { id: "zerados", rotulo: "Zerados" },
-];
+const ROTULO: Record<Filtro, string> = { todos: "Todos", acabando: "Acabando", vencendo: "Vencendo", zerados: "Zerados" };
 
-const VAZIO: Record<Filtro, string> = {
-    todos: "Nenhum produto encontrado.",
-    acabando: "Nenhum produto acabando. O aviso aparece quando a quantidade chega ao mínimo que você definiu no produto.",
-    vencendo: "Nenhum produto vencido ou vencendo nos próximos 30 dias.",
-    zerados: "Nenhum produto zerado.",
+const TITULO: Record<Filtro, string> = {
+    todos: "Produtos",
+    acabando: "Produtos acabando",
+    vencendo: "Vencidos ou vencendo em 30 dias",
+    zerados: "Produtos zerados",
+};
+
+const VAZIO: Record<Filtro, { titulo: string; texto?: string }> = {
+    todos: { titulo: "Nenhum produto encontrado" },
+    acabando: { titulo: "Nenhum produto acabando", texto: "O aviso aparece quando a quantidade chega ao mínimo que você definiu no produto." },
+    vencendo: { titulo: "Nada vencido nem vencendo", texto: "Aqui entra o que vence nos próximos 30 dias." },
+    zerados: { titulo: "Nenhum produto zerado" },
 };
 
 const Stock = () => {
@@ -56,6 +64,7 @@ const Stock = () => {
         } satisfies Record<Filtro, ItemDeEstoque[]>;
     }, [inventory]);
 
+    const pilulas = FILTROS.map((id) => ({ id, label: `${ROTULO[id]} ${grupos[id].length}` }));
     const termo = busca.trim().toLowerCase();
     const lista = grupos[filtro].filter((i) =>
         !termo || i.product_name.toLowerCase().includes(termo) || (i.brand_name ?? "").toLowerCase().includes(termo));
@@ -75,90 +84,68 @@ const Stock = () => {
     };
 
     return (
-        <div className="space-y-6">
-            <div className="flex flex-wrap items-center justify-between gap-3">
-                <h1 className="text-title">Estoque</h1>
-                <Button onClick={() => setNovaEntrada(true)} className="gap-2 active:scale-95 transition-transform">
-                    <Plus className="h-4 w-4" /> Entrada de produto
-                </Button>
-            </div>
-
-            {error ? (
-                <LoadError what="o estoque" message={error} onRetry={refetch} />
-            ) : isLoading ? (
-                <div className="flex items-center justify-center h-32">
-                    <Loader2 className="h-6 w-6 animate-spin text-muted-foreground" />
-                </div>
-            ) : grupos.todos.length === 0 ? (
-                <div className="rounded-2xl border p-8 text-center space-y-1 border-border bg-card">
-                    <p className="font-medium">Seu estoque está vazio</p>
-                    <p className="text-sm text-muted-foreground">Registre o que você comprou para vender.</p>
-                </div>
-            ) : (
-                <>
-                    <div className="relative">
-                        <Search className="absolute left-3 top-1/2 -translate-y-1/2 h-4 w-4 text-muted-foreground" />
-                        <Input
-                            aria-label="Buscar produto ou marca"
-                            placeholder="Buscar produto ou marca"
-                            className="pl-9"
-                            value={busca}
-                            onChange={(e) => setBusca(e.target.value)}
+        <Page
+            title="Estoque"
+            subtitle={grupos.todos.length === 1 ? "1 produto para vender" : `${grupos.todos.length} produtos para vender`}
+            action={<Button onClick={() => setNovaEntrada(true)}><Plus /> Entrada de produto</Button>}
+        >
+            <SectionCard title={TITULO[filtro]} data-testid="lista-do-estoque">
+                {grupos.todos.length > 0 && (
+                    <div className="space-y-3 p-4">
+                        <div className="relative">
+                            <Search className="pointer-events-none absolute left-3 top-1/2 size-5 -translate-y-1/2 text-muted-foreground" aria-hidden />
+                            <Input
+                                type="search"
+                                aria-label="Buscar produto ou marca"
+                                placeholder="Buscar produto ou marca"
+                                className="pl-10"
+                                value={busca}
+                                onChange={(e) => setBusca(e.target.value)}
+                            />
+                        </div>
+                        <FilterPills<Filtro> label="Filtrar estoque" options={pilulas} value={filtro} onChange={setFiltro} />
+                    </div>
+                )}
+                {error ? (
+                    <LoadError what="o estoque" message={error} onRetry={refetch} className="rounded-none border-0" />
+                ) : isLoading ? (
+                    <ListSkeleton />
+                ) : grupos.todos.length === 0 ? (
+                    <EmptyState icon={Package} title="Seu estoque está vazio" text="Registre o que você comprou para vender." />
+                ) : lista.length === 0 ? (
+                    <EmptyState icon={Package} title={termo ? "Nenhum produto com esse nome" : VAZIO[filtro].titulo} text={termo ? "Confira a busca ou troque o filtro." : VAZIO[filtro].texto} />
+                ) : (
+                    lista.map((i) => (
+                        <ListRow
+                            key={i.id}
+                            data-testid="item-estoque"
+                            title={i.product_name}
+                            subtitle={`${i.brand_name ?? "Sem marca"}, ${formatBRL(i.sale_price)}`}
+                            value={i.quantity === 1 ? "1 unidade" : `${i.quantity} unidades`}
+                            tag={<StockTags item={i} />}
+                            onClick={() => setAberto({ id: i.id, acao: "ficha" })}
                         />
-                    </div>
+                    ))
+                )}
+            </SectionCard>
 
-                    <div className="flex flex-wrap gap-2" role="group" aria-label="Filtrar estoque">
-                        {PILULAS.map((p) => (
-                            <button
-                                key={p.id}
-                                type="button"
-                                aria-pressed={filtro === p.id}
-                                onClick={() => setFiltro(p.id)}
-                                className={`h-11 rounded-full border px-4 text-sm font-medium whitespace-nowrap transition-transform active:scale-[0.97] ${filtro === p.id ? "bg-foreground text-background border-foreground" : "bg-card border-border hover:bg-muted"}`}
-                            >
-                                {p.rotulo} {grupos[p.id].length}
-                            </button>
-                        ))}
-                    </div>
-
-                    {lista.length === 0 ? (
-                        <p className="rounded-2xl border p-6 text-center text-sm text-muted-foreground border-border bg-card">{VAZIO[filtro]}</p>
-                    ) : (
-                        <ul className="rounded-2xl border divide-y border-border bg-card overflow-hidden">
-                            {lista.map((i) => (
-                                <li key={i.id}>
-                                    <button
-                                        type="button"
-                                        data-testid="item-estoque"
-                                        onClick={() => setAberto({ id: i.id, acao: "ficha" })}
-                                        className="flex w-full items-center gap-3 p-3 text-left hover:bg-muted/50 active:bg-muted focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring"
-                                    >
-                                        <div className="min-w-0 flex-1 space-y-1">
-                                            <p className="font-medium text-sm line-clamp-2 break-words">{i.product_name}</p>
-                                            <p className="text-caption text-muted-foreground truncate">{i.brand_name ?? "Sem marca"}</p>
-                                            <StockTags item={i} />
-                                        </div>
-                                        <div className="shrink-0 text-right">
-                                            <p className="text-sm font-semibold tabular-nums">{i.quantity === 1 ? "1 unidade" : `${i.quantity} unidades`}</p>
-                                            <p className="text-caption text-muted-foreground tabular-nums">{formatBRL(i.sale_price)}</p>
-                                        </div>
-                                        <ChevronRight className="h-4 w-4 shrink-0 text-muted-foreground" />
-                                    </button>
-                                </li>
-                            ))}
-                        </ul>
-                    )}
-                </>
-            )}
+            <SectionCard title="Chegou muita coisa de uma vez?">
+                <ListRow
+                    leading={<Camera aria-hidden />}
+                    title="Entrada em lote"
+                    subtitle="Vários produtos de uma vez, por foto, planilha ou digitando"
+                    to="/stock/entrada-foto"
+                />
+            </SectionCard>
 
             {novaEntrada && <StockEntryDialog onClose={() => setNovaEntrada(false)} />}
 
             {item && aberto?.acao === "ficha" && (
-                <StockItemDialog item={item} onClose={() => setAberto(null)} onAction={(acao) => setAberto({ id: item.id, acao })} />
+                <StockItemSheet item={item} onClose={() => setAberto(null)} onAction={(acao) => setAberto({ id: item.id, acao })} />
             )}
             {item && aberto?.acao === "entrada" && <StockEntryDialog item={item} onClose={voltarParaFicha} />}
-            {item && aberto?.acao === "ajuste" && <StockAdjustDialog item={item} onClose={voltarParaFicha} />}
-            {item && aberto?.acao === "editar" && <StockEditDialog item={item} onClose={voltarParaFicha} />}
+            {item && aberto?.acao === "ajuste" && <StockAdjustSheet item={item} onClose={voltarParaFicha} />}
+            {item && aberto?.acao === "editar" && <StockEditSheet item={item} onClose={voltarParaFicha} />}
             {item && aberto?.acao === "historico" && <StockHistorySheet item={item} onClose={voltarParaFicha} />}
             <ConfirmDeleteDialog
                 open={!!item && aberto?.acao === "arquivar"}
@@ -170,7 +157,7 @@ const Stock = () => {
                 onCancel={voltarParaFicha}
                 onConfirm={() => item && arquivar(item)}
             />
-        </div>
+        </Page>
     );
 };
 

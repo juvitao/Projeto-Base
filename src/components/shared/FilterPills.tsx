@@ -6,10 +6,10 @@ interface Props<T extends string> {
     onChange: (id: T) => void;
 }
 
-/** Filtro em pílulas (no lugar de abas e selects). A rolagem lateral, se houver, fica só dentro da fileira. */
+/** Filtro em pílulas (no lugar de abas e selects). Sem espaço na fileira, as pílulas descem para a linha de baixo: nenhuma fica cortada. */
 export function FilterPills<T extends string>({ label, options, value, onChange }: Props<T>) {
     return (
-        <div role="group" aria-label={label} className="flex gap-2 overflow-x-auto">
+        <div role="group" aria-label={label} className="flex flex-wrap gap-2">
             {options.map((o) => (
                 <button
                     key={o.id}

@@ -18,9 +18,9 @@ export function WhatsAppChargeButton({ telefone, mensagem, rotulo = "Cobrar no W
 
     if (!link) {
         return (
-            <div className="space-y-1 min-w-0 text-right">
-                <Button variant={variant} size={size} className={`gap-1.5 ${className}`} disabled>
-                    <MessageCircle className="h-4 w-4" /> {rotulo}
+            <div className="min-w-0 space-y-1 text-center">
+                <Button variant={variant} size={size} className={className} disabled>
+                    <MessageCircle /> {rotulo}
                 </Button>
                 <p className="text-caption text-muted-foreground">Sem telefone válido no cadastro.</p>
             </div>
@@ -28,9 +28,9 @@ export function WhatsAppChargeButton({ telefone, mensagem, rotulo = "Cobrar no W
     }
 
     return (
-        <Button asChild variant={variant} size={size} className={`gap-1.5 active:scale-95 transition-transform ${className}`}>
+        <Button asChild variant={variant} size={size} className={className}>
             <a href={link} target="_blank" rel="noopener noreferrer" onClick={(e) => e.stopPropagation()}>
-                <MessageCircle className="h-4 w-4" /> {rotulo}
+                <MessageCircle /> {rotulo}
             </a>
         </Button>
     );

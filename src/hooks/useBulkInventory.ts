@@ -42,7 +42,7 @@ export function useBulkInventory() {
     /** Chama o RPC que insere/atualiza tudo em uma transacao. */
     const commitBulk = useCallback(async (items: BulkInventoryItem[], registrarDespesa: boolean): Promise<number> => {
         if (items.length === 0) {
-            toast({ title: "Nenhum item para adicionar", variant: "destructive" });
+            toast({ title: "Nenhum produto para adicionar", variant: "destructive" });
             return 0;
         }
         setIsCommitting(true);
@@ -55,7 +55,7 @@ export function useBulkInventory() {
             if (error) throw error;
             invalidarDinheiro();
             const count = data ?? items.length;
-            toast({ title: `${count} produto(s) adicionado(s) ao estoque!` });
+            toast({ title: count === 1 ? "1 produto adicionado ao estoque" : `${count} produtos adicionados ao estoque` });
             return count;
         } catch (err) {
             toast({
@@ -78,7 +78,7 @@ export function useBulkInventory() {
         setIsAnalyzing(true);
         let uploadedPath: string | null = null;
         try {
-            if (!user) throw new Error("Usuario nao autenticado");
+            if (!user) throw new Error("Sua sessão expirou. Entre de novo.");
 
             const filename = `${user.id}/${crypto.randomUUID()}.jpg`;
             const { error: upErr } = await supabase.storage

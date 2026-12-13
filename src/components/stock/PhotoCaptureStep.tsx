@@ -1,6 +1,6 @@
 import { useRef, useState } from "react";
 import { Button } from "@/components/ui/button";
-import { Label } from "@/components/ui/label";
+import { SectionCard } from "@/components/shared/SectionCard";
 import { Camera, Loader2, RefreshCw, Sparkles } from "lucide-react";
 
 interface Props {
@@ -13,8 +13,8 @@ const JPEG_QUALITY = 0.8;
 
 /**
  * Redimensiona a imagem mantendo aspect ratio, retorna um File JPEG.
- * Limita ao maior lado = 1024px e quality 0.8 — equilibra tamanho (~50-150KB)
- * e legibilidade para o Gemini.
+ * Limita o maior lado a 1024 px e a qualidade a 0,8: equilibra tamanho (50 a 150 KB)
+ * e legibilidade para a leitura automática.
  */
 async function resizeImage(file: File): Promise<File> {
     const dataUrl = await new Promise<string>((resolve, reject) => {
@@ -39,7 +39,7 @@ async function resizeImage(file: File): Promise<File> {
     canvas.width = w;
     canvas.height = h;
     const ctx = canvas.getContext("2d");
-    if (!ctx) throw new Error("Canvas 2D nao disponivel");
+    if (!ctx) throw new Error("O navegador não conseguiu preparar a foto");
     ctx.drawImage(img, 0, 0, w, h);
 
     return new Promise<File>((resolve, reject) => {
@@ -77,56 +77,41 @@ export function PhotoCaptureStep({ isAnalyzing, onAnalyze }: Props) {
     };
 
     return (
-        <div className="space-y-4">
-            <div className="bg-muted/30 border rounded-lg p-4 space-y-3">
-                <Label className="text-caption font-semibold r text-muted-foreground">
-                    Tirar/enviar foto
-                </Label>
+        <SectionCard title="Por foto">
+            <div className="space-y-3 p-4">
                 <p className="text-sm text-muted-foreground">
-                    Coloque os produtos lado a lado com etiquetas/marcas visiveis. Iluminacao boa
-                    melhora muito o resultado. A foto eh apagada apos a analise.
+                    Coloque os produtos lado a lado, com o nome e a marca aparecendo. Luz boa ajuda muito. A foto é apagada depois da leitura.
                 </p>
-
                 <input
                     ref={inputRef}
                     type="file"
                     accept="image/*"
                     capture="environment"
-                    className="hidden"
+                    hidden
                     onChange={(e) => {
                         const f = e.target.files?.[0];
                         if (f) handleFile(f);
                     }}
                 />
-
                 {!preview ? (
-                    <Button onClick={() => inputRef.current?.click()} size="lg" className="w-full sm:w-auto">
-                        <Camera className="h-4 w-4 mr-2" />
-                        Tirar/Selecionar foto
+                    <Button onClick={() => inputRef.current?.click()} className="w-full">
+                        <Camera /> Tirar ou escolher foto
                     </Button>
                 ) : (
-                    <div className="space-y-3">
-                        <img
-                            src={preview}
-                            alt="Preview da foto"
-                            className="rounded-lg max-h-72 object-contain border bg-background"
-                        />
-                        <div className="flex flex-wrap gap-2">
-                            <Button
-                                onClick={() => resizedFile && onAnalyze(resizedFile)}
-                                disabled={isAnalyzing || !resizedFile}
-                                size="lg"
-                            >
-                                {isAnalyzing ? <Loader2 className="h-4 w-4 mr-2 animate-spin" /> : <Sparkles className="h-4 w-4 mr-2" />}
-                                {isAnalyzing ? "Analisando..." : "Analisar produtos na foto"}
+                    <>
+                        <img src={preview} alt="Foto escolhida" className="max-h-72 w-full rounded-lg border border-border bg-background object-contain" />
+                        <div className="grid gap-2 sm:grid-cols-2">
+                            <Button onClick={() => resizedFile && onAnalyze(resizedFile)} disabled={isAnalyzing || !resizedFile}>
+                                {isAnalyzing ? <Loader2 className="animate-spin" /> : <Sparkles />}
+                                {isAnalyzing ? "Lendo a foto..." : "Ler os produtos"}
                             </Button>
                             <Button variant="outline" onClick={reset} disabled={isAnalyzing}>
-                                <RefreshCw className="h-4 w-4 mr-2" /> Trocar foto
+                                <RefreshCw /> Trocar foto
                             </Button>
                         </div>
-                    </div>
+                    </>
                 )}
             </div>
-        </div>
+        </SectionCard>
     );
 }

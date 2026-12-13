@@ -35,6 +35,10 @@ Onde este trecho diverge das seções 2.6, 3 e 4, vale este trecho.
 - **Vendas (grade de 1120 px):** card "Vendido este mês" com "Vendido hoje", card "Dinheiro das vendas do mês" (já entrou, falta receber) e um card só com a lista, separada por dia em faixas; pílulas "Feitas" e "Canceladas" só quando há cancelada. A venda abre em folha.
 - **Nova venda (folha):** "Quem comprou", "O que levou" (a busca mostra preço e quantidade no estoque; item com menos, número, mais e valor de cada), "Como vai pagar" em botões, "Mais opções" fechado e um botão só, "Concluir venda de R$ X", com o motivo escrito em cima quando está desativado.
 - **Clientes (uma coluna de 720 px):** um card com busca, pílulas e lista; um card "Importar clientes". Ficha, cadastro e importação em folha (`ClientDetailSheet`, `ClientFormDialog`, `BulkClientImportSheet`).
+- **Cobranças (grade de 1120 px):** card "Tenho a receber" com os atalhos "Lançar fiado avulso" e "Lançar dívida antiga", ao lado do card "Quem está devendo" (a linha abre a ficha da cliente, onde ela cobra o total); embaixo, um card só com as pílulas e as parcelas. Folha da parcela com os três botões no rodapé ("Recebi", "Cobrar no WhatsApp", "Adiar"); "Recebi" e "Adiar" abrem em folha por cima (`ReceivePaymentSheet`, `PostponeSheet`). Fiado avulso e dívida antiga em folha (`ReceivableFormSheet`, `LegacyDebtSheet`).
+- **Estoque (uma coluna de 720 px):** um card com busca, pílulas e lista; um card "Entrada em lote". Ficha, ajuste, edição e movimentações em folha (`StockItemSheet`, `StockAdjustSheet`, `StockEditSheet`, `StockHistorySheet`); as ações da ficha são linhas, e "Dar entrada" é o botão do rodapé.
+- **Entrada em lote (grade de 1120 px):** card "Por foto" ao lado do card "Sem foto" (baixar modelo, enviar planilha, digitar). A conferência é uma tela com "Mesmo preço para todos", "Caixa" e um card com um bloco de campos por produto (sem tabela); o botão principal é "Adicionar N produtos" e a seta do cabeçalho volta para a escolha (`Page` aceita `onBack`).
+- **Pílulas:** `FilterPills` quebra para a linha de baixo quando não cabe; não rola de lado.
 - **Início:** cabeçalho "Início" com a data por extenso; cards Vendi hoje com atalhos, Cobrar hoje, Loja em resumo, Últimas vendas, Acabando no estoque e Pessoal.
 
 ---
@@ -509,7 +513,7 @@ Pergunta: "quem me deve". Sem botão de criar na tela (o fiado nasce na venda). 
 5. A linha abre a folha da parcela: valor e vencimento em destaque; botão principal "Recebi"; secundários "Cobrar no WhatsApp" e "Adiar"; em texto, "Ver cliente".
 6. Folha "Recebi": "Quanto ela pagou" (preenchido com o valor, editável para pagamento parcial), "Como" ("Dinheiro", "Pix", "Cartão"), botão "Confirmar recebimento".
 7. Folha "Adiar": "Vencimento original: 05/12"; pílulas "7 dias", "15 dias", "30 dias", "Outra data"; campo obrigatório "O que vocês combinaram"; botão "Adiar para 19/12".
-8. No fim da tela, em texto: "Lançar dívida antiga" (abre o `LegacyDebtImportDialog` atual, dentro de uma folha).
+8. No fim da tela, em texto: "Lançar dívida antiga" (abre a folha `LegacyDebtSheet`).
 
 Vazio da pílula "Atrasadas": "Ninguém atrasado". Vazio geral: "Ninguém te deve nada" / "Vendas no fiado aparecem aqui."
 

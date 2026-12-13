@@ -13,6 +13,8 @@ interface Props {
     action?: ReactNode;
     /** Em subtela: rota para onde a seta de voltar leva. */
     backTo?: string;
+    /** Em tela de vários passos: a seta de voltar chama esta função em vez de trocar de rota. */
+    onBack?: () => void;
     children: ReactNode;
 }
 
@@ -20,18 +22,20 @@ interface Props {
  * Moldura de toda tela: cabeçalho único (título, frase e ação principal) e o conteúdo
  * com um espaçamento só entre os blocos. A largura vem da casca (DashboardLayout).
  */
-export function Page({ title, subtitle, action, backTo, children }: Props) {
+const CLASSE_DA_SETA = "-ml-2 grid size-11 shrink-0 place-items-center rounded-full transition-colors hover:bg-muted active:bg-border focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring";
+
+export function Page({ title, subtitle, action, backTo, onBack, children }: Props) {
     const computador = useIsDesktop();
     return (
         <div className={cn("space-y-4", action && "max-lg:pb-[72px]")}>
             <header className="flex min-h-[72px] items-center justify-between gap-4 rounded-2xl border border-border bg-card px-4 py-3">
                 <div className="flex min-w-0 items-center gap-1">
-                    {backTo && (
-                        <Link
-                            to={backTo}
-                            aria-label="Voltar"
-                            className="-ml-2 grid size-11 shrink-0 place-items-center rounded-full transition-colors hover:bg-muted active:bg-border focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring"
-                        >
+                    {onBack ? (
+                        <button type="button" onClick={onBack} aria-label="Voltar" className={CLASSE_DA_SETA}>
+                            <ArrowLeft className="size-5" aria-hidden />
+                        </button>
+                    ) : backTo && (
+                        <Link to={backTo} aria-label="Voltar" className={CLASSE_DA_SETA}>
                             <ArrowLeft className="size-5" aria-hidden />
                         </Link>
                     )}

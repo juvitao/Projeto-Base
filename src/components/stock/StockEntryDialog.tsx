@@ -131,10 +131,11 @@ export function StockEntryDialog({ item, onClose }: Props) {
                             <Button
                                 type="button"
                                 variant="link"
-                                className="h-auto p-0 gap-1.5 active:opacity-70"
+                                size="sm"
+                                className="-ml-2 self-start px-2"
                                 onClick={() => navigate("/stock/entrada-foto")}
                             >
-                                <Camera className="h-4 w-4" /> Entrar por foto da nota
+                                <Camera /> Entrar vários por foto ou planilha
                             </Button>
 
                             <div className="space-y-1.5">
@@ -160,7 +161,7 @@ export function StockEntryDialog({ item, onClose }: Props) {
                                     <div className="flex gap-2">
                                         <Popover open={brandPopoverOpen} onOpenChange={setBrandPopoverOpen}>
                                             <PopoverTrigger asChild>
-                                                <Button type="button" variant="outline" role="combobox" aria-expanded={brandPopoverOpen} className="flex-1 justify-between font-normal">
+                                                <Button type="button" variant="outline" role="combobox" aria-expanded={brandPopoverOpen} className="min-w-0 flex-1 justify-between rounded-lg border-input bg-card px-3 font-normal">
                                                     {marcaEscolhida ? marcaEscolhida.name : <span className="text-muted-foreground">Escolher marca</span>}
                                                     <ChevronsUpDown className="ml-2 h-4 w-4 shrink-0 opacity-50" />
                                                 </Button>
@@ -210,7 +211,7 @@ export function StockEntryDialog({ item, onClose }: Props) {
                         </>
                     )}
 
-                    <div className="grid grid-cols-2 gap-3">
+                    <div className="grid grid-cols-2 items-end gap-3">
                         <div className="space-y-1.5">
                             <Label htmlFor="entrada-quantidade">Quantidade</Label>
                             <Input id="entrada-quantidade" type="number" inputMode="numeric" min="1" step="1" value={quantity} onChange={(e) => setQuantity(e.target.value)} />

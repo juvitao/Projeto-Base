@@ -2,18 +2,16 @@ import { useEffect, useMemo, useState } from "react";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
-import { Checkbox } from "@/components/ui/checkbox";
+import { Switch } from "@/components/ui/switch";
 import { Popover, PopoverContent, PopoverTrigger } from "@/components/ui/popover";
-import {
-    Command,
-    CommandEmpty,
-    CommandGroup,
-    CommandInput,
-    CommandItem,
-    CommandList,
-} from "@/components/ui/command";
-import { Table, TableBody, TableCell, TableHead, TableHeader, TableRow } from "@/components/ui/table";
-import { Loader2, Plus, Trash2, ChevronsUpDown, Check, AlertTriangle } from "lucide-react";
+import { Command, CommandEmpty, CommandGroup, CommandInput, CommandItem, CommandList } from "@/components/ui/command";
+import { AlertCircle, Check, ChevronsUpDown, Clock, Loader2, Package, Plus } from "lucide-react";
+import { Page, PageGrid } from "@/components/shared/Page";
+import { SectionCard } from "@/components/shared/SectionCard";
+import { ListRow } from "@/components/shared/ListRow";
+import { EmptyState } from "@/components/shared/EmptyState";
+import { StatusTag } from "@/components/shared/StatusTag";
+import { MoneyInput } from "@/components/shared/MoneyInput";
 import { useBrands } from "@/hooks/useInventory";
 import { useAuth } from "@/contexts/AuthContext";
 import { traduzErro } from "@/lib/errors";
@@ -24,29 +22,28 @@ import type { BulkInventoryItem } from "@/hooks/useBulkInventory";
 
 interface Props {
     initialItems: BulkInventoryItem[];
+    /** Volta para a escolha (foto, planilha ou digitando) e descarta a lista. */
     onCancel: () => void;
     /** O segundo valor diz se a compra entra como gasto no caixa. */
     onConfirm: (items: BulkInventoryItem[], registrarDespesa: boolean) => Promise<void>;
     isCommitting: boolean;
 }
 
-/**
- * Calcula cost_price a partir de sale_price e comissao%.
- * Custo = venda - (venda * comissao/100).
- */
+/** Custo a partir do preço de venda e da comissão: custo = venda - (venda * comissão / 100). */
 function calcCost(salePrice: number, commissionPct: number): number {
     if (salePrice <= 0 || commissionPct <= 0) return 0;
     return Math.round((salePrice - salePrice * (commissionPct / 100)) * 100) / 100;
 }
 
+/** Conferência da entrada em lote: cada produto é um bloco de campos; nada vai para o estoque antes de ela confirmar. */
 export function BulkInventoryReview({ initialItems, onCancel, onConfirm, isCommitting }: Props) {
     const { toast } = useToast();
     const { profile } = useAuth();
     const { brands, createBrand } = useBrands();
     const [items, setItems] = useState<BulkInventoryItem[]>(initialItems);
 
-    // Defaults globais aplicados em massa
-    const [defaultSalePrice, setDefaultSalePrice] = useState("");
+    // Preço e comissão aplicados em todos de uma vez
+    const [defaultSalePrice, setDefaultSalePrice] = useState<number | null>(null);
     const [defaultCommission, setDefaultCommission] = useState("30");
     const [registrarDespesa, setRegistrarDespesa] = useState(false);
 
@@ -55,22 +52,15 @@ export function BulkInventoryReview({ initialItems, onCancel, onConfirm, isCommi
         if (profile?.default_commission != null) setDefaultCommission(String(profile.default_commission));
     }, [profile?.default_commission]);
 
-    // Aplica os defaults globais nas linhas que ainda nao tem preco definido
     const applyDefaultsToAll = () => {
-        const sale = parseFloat(defaultSalePrice) || 0;
+        const sale = defaultSalePrice ?? 0;
         const comm = parseFloat(defaultCommission) || 0;
         if (sale <= 0) {
-            toast({ title: "Defina o preco de venda padrao primeiro", variant: "destructive" });
+            toast({ title: "Escreva primeiro o preço de venda", variant: "destructive" });
             return;
         }
-        setItems((prev) =>
-            prev.map((it) => ({
-                ...it,
-                sale_price: sale,
-                cost_price: calcCost(sale, comm),
-            }))
-        );
-        toast({ title: `Preco aplicado em ${items.length} produto(s)` });
+        setItems((prev) => prev.map((it) => ({ ...it, sale_price: sale, cost_price: calcCost(sale, comm) })));
+        toast({ title: items.length === 1 ? "Preço aplicado em 1 produto" : `Preço aplicado em ${items.length} produtos` });
     };
 
     const updateItem = (idx: number, patch: Partial<BulkInventoryItem>) => {
@@ -82,20 +72,10 @@ export function BulkInventoryReview({ initialItems, onCancel, onConfirm, isCommi
     };
 
     const addEmptyRow = () => {
-        setItems((prev) => [
-            ...prev,
-            {
-                brand_name: "",
-                product_name: "",
-                quantity: 1,
-                sale_price: 0,
-                cost_price: 0,
-                _ui: { from: "manual" },
-            },
-        ]);
+        setItems((prev) => [...prev, { brand_name: "", product_name: "", quantity: 1, sale_price: 0, cost_price: 0, _ui: { from: "manual" } }]);
     };
 
-    // Cria uma marca nova inline e ja seleciona ela na linha
+    // Cria a marca e já escolhe ela no produto
     const handleCreateBrandForRow = async (idx: number, name: string) => {
         try {
             const brand = await createBrand(name);
@@ -106,24 +86,29 @@ export function BulkInventoryReview({ initialItems, onCancel, onConfirm, isCommi
         }
     };
 
-    // Validacao basica antes do submit (espelha o que o RPC valida)
+    // Conferência antes de enviar (espelha o que o banco valida)
     const invalidRows = useMemo(() => {
         const errors: Record<number, string> = {};
         items.forEach((it, i) => {
-            if (!it.brand_name?.trim()) errors[i] = "Marca obrigatoria";
-            else if (!it.product_name?.trim()) errors[i] = "Nome do produto obrigatorio";
-            else if (!it.quantity || it.quantity <= 0) errors[i] = "Quantidade invalida";
-            else if (!it.sale_price || it.sale_price <= 0) errors[i] = "Preco invalido";
-            else if (it.expiration_date && !/^(0[1-9]|1[0-2])\/\d{4}$/.test(it.expiration_date)) errors[i] = "Validade no formato MM/AAAA";
+            if (!it.brand_name?.trim()) errors[i] = "Falta a marca";
+            else if (!it.product_name?.trim()) errors[i] = "Falta o nome";
+            else if (!it.quantity || it.quantity <= 0) errors[i] = "Falta a quantidade";
+            else if (!it.sale_price || it.sale_price <= 0) errors[i] = "Falta o preço";
+            else if (it.expiration_date && !/^(0[1-9]|1[0-2])\/\d{4}$/.test(it.expiration_date)) errors[i] = "Validade é MM/AAAA";
         });
         return errors;
     }, [items]);
 
-    const canSubmit = items.length > 0 && Object.keys(invalidRows).length === 0 && !isCommitting;
+    const comErro = Object.keys(invalidRows).length;
+    const canSubmit = items.length > 0 && comErro === 0 && !isCommitting;
 
     const handleSubmit = async () => {
         if (!canSubmit) {
-            toast({ title: "Existem linhas com erro", description: "Corrija antes de confirmar", variant: "destructive" });
+            toast({
+                title: comErro === 1 ? "1 produto precisa de ajuste" : `${comErro} produtos precisam de ajuste`,
+                description: "Eles estão marcados em vermelho na lista.",
+                variant: "destructive",
+            });
             return;
         }
         await onConfirm(items, registrarDespesa);
@@ -132,218 +117,165 @@ export function BulkInventoryReview({ initialItems, onCancel, onConfirm, isCommi
     const totalDaCompra = items.reduce((soma, it) => soma + (it.quantity || 0) * (it.cost_price || 0), 0);
 
     return (
-        <div className="space-y-4">
-            {/* Header — defaults globais */}
-            <div className="bg-muted/30 border rounded-lg p-4 space-y-3">
-                <Label className="text-caption font-semibold r text-muted-foreground">
-                    Aplicar em todos os produtos
-                </Label>
-                <div className="grid grid-cols-1 sm:grid-cols-[1fr_1fr_auto] gap-3 items-end">
-                    <div className="space-y-1">
-                        <Label className="text-caption">Preco de venda padrao (R$)</Label>
-                        <Input
-                            type="number"
-                            step="0.01"
-                            min="0"
-                            placeholder="0,00"
-                            value={defaultSalePrice}
-                            onChange={(e) => setDefaultSalePrice(e.target.value)}
-                        />
+        <Page
+            title="Conferir os produtos"
+            subtitle="Acerte nome, quantidade e preço antes de guardar"
+            onBack={isCommitting ? undefined : onCancel}
+            action={
+                <Button onClick={handleSubmit} disabled={isCommitting || items.length === 0}>
+                    {isCommitting && <Loader2 className="animate-spin" />}
+                    {items.length === 1 ? "Adicionar 1 produto" : `Adicionar ${items.length} produtos`}
+                </Button>
+            }
+        >
+            <PageGrid>
+                <SectionCard title="Mesmo preço para todos">
+                    <div className="grid grid-cols-2 gap-3 p-4">
+                        <div className="space-y-1.5">
+                            <Label htmlFor="lote-preco-padrao">Preço de venda</Label>
+                            <MoneyInput id="lote-preco-padrao" value={defaultSalePrice} onChange={setDefaultSalePrice} />
+                        </div>
+                        <div className="space-y-1.5">
+                            <Label htmlFor="lote-comissao-padrao">Comissão (%)</Label>
+                            <Input id="lote-comissao-padrao" type="number" inputMode="decimal" step="1" min="0" max="100" value={defaultCommission} onChange={(e) => setDefaultCommission(e.target.value)} />
+                        </div>
+                        <Button variant="outline" className="col-span-2" onClick={applyDefaultsToAll} disabled={items.length === 0}>
+                            Aplicar a todos
+                        </Button>
+                        <p className="col-span-2 text-sm text-muted-foreground">Depois dá para mudar produto por produto.</p>
                     </div>
-                    <div className="space-y-1">
-                        <Label className="text-caption">Comissao padrao (%)</Label>
-                        <Input
-                            type="number"
-                            step="1"
-                            min="0"
-                            max="100"
-                            value={defaultCommission}
-                            onChange={(e) => setDefaultCommission(e.target.value)}
-                        />
-                    </div>
-                    <Button variant="secondary" onClick={applyDefaultsToAll} disabled={items.length === 0}>
-                        Aplicar a todos
+                </SectionCard>
+
+                <SectionCard title="Caixa">
+                    <label htmlFor="lote-gasto" className="flex min-h-16 cursor-pointer items-center gap-3 px-4 py-2">
+                        <span className="min-w-0 flex-1">
+                            <span className="block text-base font-medium">Lançar essa compra como gasto</span>
+                            <span className="block text-sm text-muted-foreground">Entra no caixa de hoje, um gasto por produto</span>
+                        </span>
+                        <Switch id="lote-gasto" checked={registrarDespesa} onCheckedChange={setRegistrarDespesa} />
+                    </label>
+                    <ListRow title="Total da compra" subtitle="Pelo que você paga em cada produto" value={formatBRL(totalDaCompra)} />
+                </SectionCard>
+            </PageGrid>
+
+            <SectionCard
+                title={items.length === 1 ? "1 produto" : `${items.length} produtos`}
+                headerAction={
+                    <Button variant="link" size="sm" className="-mr-2 px-2" onClick={addEmptyRow}>
+                        <Plus /> Acrescentar produto
                     </Button>
-                </div>
-                <p className="text-caption text-muted-foreground">
-                    Voce pode sobrescrever preco/comissao linha a linha na tabela abaixo.
-                </p>
-            </div>
-
-            {/* Tabela editavel */}
-            <div className="border rounded-2xl overflow-x-auto border-border bg-card">
-                <Table>
-                    <TableHeader>
-                        <TableRow>
-                            <TableHead className="min-w-[180px]">Marca</TableHead>
-                            <TableHead className="min-w-[220px]">Produto</TableHead>
-                            <TableHead className="w-[80px]">Qtd</TableHead>
-                            <TableHead className="w-[120px]">Venda (R$)</TableHead>
-                            <TableHead className="w-[100px]">Comissao %</TableHead>
-                            <TableHead className="w-[120px]">Validade</TableHead>
-                            <TableHead className="w-[60px]"></TableHead>
-                        </TableRow>
-                    </TableHeader>
-                    <TableBody>
-                        {items.map((it, idx) => {
-                            const rowError = invalidRows[idx];
-                            const lowConfidence = (it._ui?.confidence ?? 1) < 0.5;
-                            // Reverso: a comissao salva eh derivada de cost/sale; mas eh mais util
-                            // mostrar uma comissao editavel que recalcula o cost na hora.
-                            const currentCommission = it.sale_price > 0
-                                ? Math.round(((it.sale_price - it.cost_price) / it.sale_price) * 100)
-                                : parseFloat(defaultCommission) || 0;
-
-                            return (
-                                <TableRow
-                                    key={idx}
-                                    className={cn(
-                                        rowError && "bg-destructive-soft",
-                                        lowConfidence && !rowError && "bg-warning-soft"
-                                    )}
-                                >
-                                    {/* Marca */}
-                                    <TableCell>
-                                        <BrandCombobox
-                                            value={it.brand_id}
-                                            label={it.brand_name}
-                                            brands={brands}
-                                            onSelect={(b) => updateItem(idx, { brand_id: b.id, brand_name: b.name })}
-                                            onCreate={(name) => handleCreateBrandForRow(idx, name)}
-                                        />
-                                    </TableCell>
-                                    {/* Produto */}
-                                    <TableCell>
-                                        <Input
-                                            value={it.product_name}
-                                            onChange={(e) => updateItem(idx, { product_name: e.target.value, master_product_id: undefined })}
-                                            placeholder="Nome do produto"
-                                        />
-                                    </TableCell>
-                                    {/* Quantidade */}
-                                    <TableCell>
-                                        <Input
-                                            type="number"
-                                            min="1"
-                                            value={it.quantity}
-                                            onChange={(e) => updateItem(idx, { quantity: parseInt(e.target.value) || 0 })}
-                                        />
-                                    </TableCell>
-                                    {/* Preco venda */}
-                                    <TableCell>
-                                        <Input
-                                            type="number"
-                                            step="0.01"
-                                            min="0"
-                                            value={it.sale_price || ""}
-                                            onChange={(e) => {
-                                                const sale = parseFloat(e.target.value) || 0;
-                                                updateItem(idx, {
-                                                    sale_price: sale,
-                                                    cost_price: calcCost(sale, currentCommission),
-                                                });
-                                            }}
-                                            placeholder="0,00"
-                                        />
-                                    </TableCell>
-                                    {/* Comissao */}
-                                    <TableCell>
-                                        <Input
-                                            type="number"
-                                            step="1"
-                                            min="0"
-                                            max="100"
-                                            value={currentCommission}
-                                            onChange={(e) => {
-                                                const comm = parseFloat(e.target.value) || 0;
-                                                updateItem(idx, { cost_price: calcCost(it.sale_price, comm) });
-                                            }}
-                                        />
-                                    </TableCell>
-                                    {/* Validade */}
-                                    <TableCell>
-                                        <Input
-                                            placeholder="MM/AAAA"
-                                            value={it.expiration_date ?? ""}
-                                            maxLength={7}
-                                            onChange={(e) => {
-                                                let val = e.target.value.replace(/\D/g, "");
-                                                if (val.length > 2) val = val.substring(0, 2) + "/" + val.substring(2, 6);
-                                                updateItem(idx, { expiration_date: val || null });
-                                            }}
-                                        />
-                                    </TableCell>
-                                    {/* Acoes */}
-                                    <TableCell>
-                                        <Button
-                                            variant="ghost"
-                                            size="icon"
-                                            onClick={() => removeItem(idx)}
-                                            aria-label="Remover linha"
-                                        >
-                                            <Trash2 className="h-4 w-4 text-destructive-text" />
-                                        </Button>
-                                    </TableCell>
-                                </TableRow>
-                            );
-                        })}
-                        {items.length === 0 && (
-                            <TableRow>
-                                <TableCell colSpan={7} className="text-center text-muted-foreground py-8">
-                                    Nenhum produto para revisar. Adicione manualmente abaixo ou volte e tente outra foto/CSV.
-                                </TableCell>
-                            </TableRow>
-                        )}
-                    </TableBody>
-                </Table>
-            </div>
-
-            {/* Avisos / atalhos */}
-            <div className="flex flex-wrap items-center justify-between gap-3">
-                <Button variant="outline" size="sm" onClick={addEmptyRow}>
-                    <Plus className="h-4 w-4 mr-1" /> Adicionar linha manual
-                </Button>
-
-                {Object.keys(invalidRows).length > 0 && (
-                    <div className="flex items-center gap-2 text-caption text-destructive-text">
-                        <AlertTriangle className="h-4 w-4" />
-                        {Object.keys(invalidRows).length} linha(s) com erro
-                    </div>
+                }
+                data-testid="lote-produtos"
+            >
+                {items.length === 0 && (
+                    <EmptyState icon={Package} title="Nenhum produto na lista" text="Acrescente um produto ou volte e tente outra foto ou planilha." />
                 )}
-            </div>
+                {items.map((it, idx) => {
+                    const rowError = invalidRows[idx];
+                    const lowConfidence = (it._ui?.confidence ?? 1) < 0.5;
+                    // A comissão mostrada sai do custo e do preço; mudar ela refaz o custo na hora
+                    const currentCommission = it.sale_price > 0
+                        ? Math.round(((it.sale_price - it.cost_price) / it.sale_price) * 100)
+                        : parseFloat(defaultCommission) || 0;
+                    const campo = (nome: string) => `lote-${idx}-${nome}`;
 
-            {/* A compra em lote só vira gasto no caixa se ela pedir */}
-            <label className="flex items-start gap-2.5 rounded-2xl border p-3 cursor-pointer border-border bg-card">
-                <Checkbox checked={registrarDespesa} onCheckedChange={(v) => setRegistrarDespesa(v === true)} className="mt-0.5" />
-                <span className="text-sm">
-                    Lançar essa compra no caixa como gasto
-                    <span className="block text-caption text-muted-foreground">
-                        Total da compra pelo custo: {formatBRL(totalDaCompra)}. Entra no caixa de hoje, um gasto por produto.
-                    </span>
-                </span>
-            </label>
-
-            {/* Footer */}
-            <div className="flex justify-end gap-2 pt-2 border-t">
-                <Button variant="outline" onClick={onCancel} disabled={isCommitting}>
-                    Cancelar
-                </Button>
-                <Button onClick={handleSubmit} disabled={!canSubmit}>
-                    {isCommitting && <Loader2 className="h-4 w-4 mr-2 animate-spin" />}
-                    Confirmar e adicionar {items.length} produto(s)
-                </Button>
-            </div>
-        </div>
+                    return (
+                        <div key={idx} className="space-y-3 p-4" data-testid="lote-produto">
+                            <div className="flex min-h-11 flex-wrap items-center justify-between gap-x-3 gap-y-1">
+                                <div className="flex flex-wrap items-center gap-2">
+                                    <p className="text-base font-medium">Produto {idx + 1}</p>
+                                    {rowError
+                                        ? <StatusTag tone="perigo" icon={AlertCircle}>{rowError}</StatusTag>
+                                        : lowConfidence && <StatusTag tone="atencao" icon={Clock}>Confira, a foto não ficou clara</StatusTag>}
+                                </div>
+                                <Button variant="link" size="sm" className="-mr-2 px-2 text-destructive-text" onClick={() => removeItem(idx)}>
+                                    Tirar da lista
+                                </Button>
+                            </div>
+                            <div className="grid grid-cols-2 gap-3 lg:grid-cols-[1.2fr_1.8fr_96px_136px_112px_120px]">
+                                <div className="col-span-2 space-y-1.5 lg:col-span-1">
+                                    <Label htmlFor={campo("marca")}>Marca</Label>
+                                    <BrandCombobox
+                                        id={campo("marca")}
+                                        value={it.brand_id}
+                                        label={it.brand_name}
+                                        brands={brands}
+                                        onSelect={(b) => updateItem(idx, { brand_id: b.id, brand_name: b.name })}
+                                        onCreate={(name) => handleCreateBrandForRow(idx, name)}
+                                    />
+                                </div>
+                                <div className="col-span-2 space-y-1.5 lg:col-span-1">
+                                    <Label htmlFor={campo("produto")}>Produto</Label>
+                                    <Input
+                                        id={campo("produto")}
+                                        value={it.product_name}
+                                        onChange={(e) => updateItem(idx, { product_name: e.target.value, master_product_id: undefined })}
+                                        placeholder="Nome do produto"
+                                    />
+                                </div>
+                                <div className="space-y-1.5">
+                                    <Label htmlFor={campo("quantidade")}>Quantidade</Label>
+                                    <Input
+                                        id={campo("quantidade")}
+                                        type="number"
+                                        inputMode="numeric"
+                                        min="1"
+                                        value={it.quantity}
+                                        onChange={(e) => updateItem(idx, { quantity: parseInt(e.target.value) || 0 })}
+                                    />
+                                </div>
+                                <div className="space-y-1.5">
+                                    <Label htmlFor={campo("venda")}>Preço de venda</Label>
+                                    <MoneyInput
+                                        id={campo("venda")}
+                                        value={it.sale_price || null}
+                                        onChange={(valor) => {
+                                            const sale = valor ?? 0;
+                                            updateItem(idx, { sale_price: sale, cost_price: calcCost(sale, currentCommission) });
+                                        }}
+                                    />
+                                </div>
+                                <div className="space-y-1.5">
+                                    <Label htmlFor={campo("comissao")}>Comissão (%)</Label>
+                                    <Input
+                                        id={campo("comissao")}
+                                        type="number"
+                                        inputMode="decimal"
+                                        step="1"
+                                        min="0"
+                                        max="100"
+                                        value={currentCommission}
+                                        onChange={(e) => updateItem(idx, { cost_price: calcCost(it.sale_price, parseFloat(e.target.value) || 0) })}
+                                    />
+                                </div>
+                                <div className="space-y-1.5">
+                                    <Label htmlFor={campo("validade")}>Validade</Label>
+                                    <Input
+                                        id={campo("validade")}
+                                        inputMode="numeric"
+                                        placeholder="MM/AAAA"
+                                        value={it.expiration_date ?? ""}
+                                        maxLength={7}
+                                        onChange={(e) => {
+                                            let val = e.target.value.replace(/\D/g, "");
+                                            if (val.length > 2) val = val.substring(0, 2) + "/" + val.substring(2, 6);
+                                            updateItem(idx, { expiration_date: val || null });
+                                        }}
+                                    />
+                                </div>
+                            </div>
+                        </div>
+                    );
+                })}
+            </SectionCard>
+        </Page>
     );
 }
 
-// ───────────────────────────────────────
-// Combobox interno reutilizado por linha
-// ───────────────────────────────────────
-
-interface BrandLite { id: string; name: string; color?: string | null }
+interface BrandLite { id: string; name: string }
 
 interface BrandComboboxProps {
+    id: string;
     value: string | undefined;
     label: string;
     brands: BrandLite[];
@@ -351,7 +283,8 @@ interface BrandComboboxProps {
     onCreate: (name: string) => Promise<void> | void;
 }
 
-function BrandCombobox({ value, label, brands, onSelect, onCreate }: BrandComboboxProps) {
+/** Escolha da marca de um produto da lista, com busca e a opção de criar a que faltar. */
+function BrandCombobox({ id, value, label, brands, onSelect, onCreate }: BrandComboboxProps) {
     const [open, setOpen] = useState(false);
     const [search, setSearch] = useState("");
 
@@ -360,50 +293,34 @@ function BrandCombobox({ value, label, brands, onSelect, onCreate }: BrandCombob
     return (
         <Popover open={open} onOpenChange={setOpen}>
             <PopoverTrigger asChild>
-                <Button
-                    variant="outline"
-                    role="combobox"
-                    className="w-full justify-between font-normal truncate"
-                >
-                    <span className="truncate">{label || "Selecionar marca..."}</span>
-                    <ChevronsUpDown className="h-3 w-3 opacity-50 shrink-0" />
+                <Button id={id} type="button" variant="outline" role="combobox" aria-expanded={open} className="w-full justify-between rounded-lg border-input bg-card px-3 font-normal">
+                    <span className={cn("truncate", !label && "text-muted-foreground")}>{label || "Escolher marca"}</span>
+                    <ChevronsUpDown className="opacity-50" />
                 </Button>
             </PopoverTrigger>
-            <PopoverContent className="w-[260px] p-0" align="start">
+            <PopoverContent className="w-[--radix-popover-trigger-width] min-w-60 p-0" align="start">
                 <Command>
-                    <CommandInput
-                        placeholder="Buscar marca..."
-                        value={search}
-                        onValueChange={setSearch}
-                    />
+                    <CommandInput placeholder="Buscar marca" value={search} onValueChange={setSearch} />
                     <CommandList>
-                        <CommandEmpty>
+                        <CommandEmpty className="p-1">
                             {search.trim() && !exactMatch ? (
                                 <button
                                     type="button"
-                                    className="w-full text-left px-3 py-2 text-sm hover:bg-accent"
+                                    className="flex min-h-11 w-full items-center rounded-md px-3 text-left text-sm transition-colors hover:bg-muted active:bg-border"
                                     onClick={async () => {
                                         await onCreate(search.trim());
                                         setSearch("");
                                         setOpen(false);
                                     }}
                                 >
-                                    + Criar marca "<strong>{search.trim()}</strong>"
+                                    Criar a marca "{search.trim()}"
                                 </button>
-                            ) : "Nenhuma marca encontrada"}
+                            ) : <span className="block px-3 py-2 text-sm text-muted-foreground">Nenhuma marca encontrada</span>}
                         </CommandEmpty>
                         <CommandGroup>
                             {brands.map((b) => (
-                                <CommandItem
-                                    key={b.id}
-                                    value={b.name}
-                                    onSelect={() => {
-                                        onSelect(b);
-                                        setOpen(false);
-                                    }}
-                                >
+                                <CommandItem key={b.id} value={b.name} onSelect={() => { onSelect(b); setOpen(false); }}>
                                     <Check className={cn("mr-2 h-4 w-4", value === b.id ? "opacity-100" : "opacity-0")} />
-                                    <span className="w-3 h-3 rounded-full mr-2" style={{ backgroundColor: b.color || "#888" }} />
                                     {b.name}
                                 </CommandItem>
                             ))}

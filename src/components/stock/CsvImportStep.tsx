@@ -1,9 +1,7 @@
-import { useState } from "react";
+import { useRef, useState } from "react";
 import Papa from "papaparse";
 import { z } from "zod";
-import { Button } from "@/components/ui/button";
-import { Input } from "@/components/ui/input";
-import { Label } from "@/components/ui/label";
+import { ListRow } from "@/components/shared/ListRow";
 import { Download, Upload, AlertCircle } from "lucide-react";
 import { useToast } from "@/hooks/use-toast";
 import type { BulkInventoryItem } from "@/hooks/useBulkInventory";
@@ -20,19 +18,19 @@ const CSV_HEADERS = ["marca", "produto", "categoria", "qty", "preco_venda", "com
  * - Aceita virgula brasileira no preco (transform).
  */
 const csvRowSchema = z.object({
-    marca: z.string().trim().min(1, "Marca obrigatoria"),
-    produto: z.string().trim().min(1, "Produto obrigatorio"),
+    marca: z.string().trim().min(1, "falta a marca"),
+    produto: z.string().trim().min(1, "falta o produto"),
     categoria: z.string().trim().optional().or(z.literal("")),
-    qty: z.coerce.number().int("Qty deve ser inteiro").positive("Qty deve ser > 0"),
+    qty: z.coerce.number().int("a quantidade precisa ser um número inteiro").positive("a quantidade precisa ser maior que zero"),
     preco_venda: z.preprocess(
         (val) => typeof val === "string" ? parseFloat(val.replace(",", ".")) : val,
-        z.number().positive("Preco deve ser > 0")
+        z.number().positive("o preço precisa ser maior que zero")
     ),
     comissao_pct: z.preprocess(
         (val) => typeof val === "string" && val ? parseFloat(val.replace(",", ".")) : val,
         z.number().min(0).max(100).default(30)
     ),
-    validade_mm_aaaa: z.string().regex(/^(0[1-9]|1[0-2])\/\d{4}$/, "Validade no formato MM/AAAA").optional().or(z.literal("")),
+    validade_mm_aaaa: z.string().regex(/^(0[1-9]|1[0-2])\/\d{4}$/, "a validade é no formato MM/AAAA").optional().or(z.literal("")),
 });
 
 function downloadTemplate() {
@@ -47,7 +45,7 @@ function downloadTemplate() {
     const url = URL.createObjectURL(blob);
     const link = document.createElement("a");
     link.href = url;
-    link.download = "template-entrada-estoque.csv";
+    link.download = "modelo-entrada-estoque.csv";
     link.click();
     URL.revokeObjectURL(url);
 }
@@ -56,6 +54,7 @@ export function CsvImportStep({ onLoaded }: Props) {
     const { toast } = useToast();
     const [errors, setErrors] = useState<string[]>([]);
     const [isParsing, setIsParsing] = useState(false);
+    const inputRef = useRef<HTMLInputElement>(null);
 
     const handleFile = (file: File) => {
         setErrors([]);
@@ -78,7 +77,7 @@ export function CsvImportStep({ onLoaded }: Props) {
                 const required = ["marca", "produto", "qty", "preco_venda"];
                 const missingRequired = required.filter((h) => missingHeaders.includes(h));
                 if (missingRequired.length > 0) {
-                    setErrors([`Colunas obrigatorias faltando: ${missingRequired.join(", ")}`]);
+                    setErrors([`Faltam colunas na planilha: ${missingRequired.join(", ")}. Use a planilha modelo.`]);
                     return;
                 }
 
@@ -88,7 +87,7 @@ export function CsvImportStep({ onLoaded }: Props) {
                 result.data.forEach((row, i) => {
                     const parsed = csvRowSchema.safeParse(row);
                     if (!parsed.success) {
-                        const msg = parsed.error.issues.map((iss) => `${iss.path.join(".")}: ${iss.message}`).join("; ");
+                        const msg = parsed.error.issues.map((iss) => iss.message).join("; ");
                         rowErrors.push(`Linha ${i + 2}: ${msg}`);
                         return;
                     }
@@ -110,66 +109,58 @@ export function CsvImportStep({ onLoaded }: Props) {
                     setErrors(rowErrors);
                 }
                 if (items.length > 0) {
-                    toast({ title: `${items.length} linha(s) carregada(s)`, description: rowErrors.length > 0 ? `${rowErrors.length} linha(s) ignorada(s) por erro` : undefined });
+                    toast({ title: items.length === 1 ? "1 produto lido da planilha" : `${items.length} produtos lidos da planilha`, description: rowErrors.length > 0 ? `${rowErrors.length === 1 ? "1 linha ficou" : `${rowErrors.length} linhas ficaram`} de fora por erro.` : undefined });
                     onLoaded(items);
                 } else {
-                    toast({ title: "Nenhuma linha valida encontrada", variant: "destructive" });
+                    toast({ title: "Nenhuma linha da planilha pôde ser lida", variant: "destructive" });
                 }
             },
             error: (err) => {
                 setIsParsing(false);
-                setErrors([`Erro ao ler arquivo: ${err.message}`]);
+                setErrors([`Não consegui ler o arquivo: ${err.message}`]);
             },
         });
     };
 
     return (
-        <div className="space-y-4">
-            <div className="bg-muted/30 border rounded-lg p-4 space-y-3">
-                <Label className="text-caption font-semibold r text-muted-foreground">
-                    Importar planilha
-                </Label>
-                <p className="text-sm text-muted-foreground">
-                    Baixe o template, preencha no Excel/Google Sheets e suba o arquivo. Colunas obrigatorias:
-                    <code className="mx-1 px-1.5 py-0.5 rounded bg-muted text-caption">marca, produto, qty, preco_venda</code>.
-                </p>
-                <div className="flex flex-wrap gap-2">
-                    <Button variant="secondary" size="sm" onClick={downloadTemplate}>
-                        <Download className="h-4 w-4 mr-1" /> Baixar template
-                    </Button>
-                    <Label htmlFor="csv-upload" className="cursor-pointer">
-                        <Input
-                            id="csv-upload"
-                            type="file"
-                            accept=".csv,text/csv"
-                            className="hidden"
-                            onChange={(e) => {
-                                const f = e.target.files?.[0];
-                                if (f) handleFile(f);
-                                e.target.value = "";
-                            }}
-                            disabled={isParsing}
-                        />
-                        <span className="inline-flex items-center h-9 px-3 rounded-md bg-primary text-primary-foreground text-sm font-medium hover:opacity-90">
-                            <Upload className="h-4 w-4 mr-1" />
-                            {isParsing ? "Lendo..." : "Selecionar CSV"}
-                        </span>
-                    </Label>
-                </div>
-            </div>
-
+        <>
+            <ListRow
+                leading={<Download aria-hidden />}
+                title="Baixar a planilha modelo"
+                subtitle="Preencha no Excel ou no Google Planilhas e salve como CSV"
+                onClick={downloadTemplate}
+            />
+            <ListRow
+                leading={<Upload aria-hidden />}
+                title={isParsing ? "Lendo a planilha..." : "Enviar a planilha preenchida"}
+                subtitle="Precisa ter marca, produto, quantidade e preço de venda"
+                onClick={() => inputRef.current?.click()}
+            />
+            <input
+                ref={inputRef}
+                type="file"
+                accept=".csv,text/csv"
+                hidden
+                aria-label="Planilha em CSV"
+                disabled={isParsing}
+                onChange={(e) => {
+                    const f = e.target.files?.[0];
+                    if (f) handleFile(f);
+                    e.target.value = "";
+                }}
+            />
             {errors.length > 0 && (
-                <div className="border border-destructive/50 bg-destructive-soft rounded-lg p-3 space-y-1">
-                    <div className="flex items-center gap-2 text-sm font-semibold text-destructive-text">
-                        <AlertCircle className="h-4 w-4" />
-                        Erros encontrados ({errors.length})
-                    </div>
-                    <ul className="text-caption text-destructive-text/90 space-y-0.5 list-disc list-inside max-h-32 overflow-y-auto">
+                <div role="alert" className="space-y-1 px-4 py-3">
+                    <p className="flex items-center gap-2 text-sm font-medium text-destructive-text">
+                        <AlertCircle className="size-4 shrink-0" aria-hidden />
+                        {errors.length === 1 ? "1 aviso da planilha" : `${errors.length} avisos da planilha`}
+                    </p>
+                    <ul className="max-h-32 list-inside list-disc space-y-0.5 overflow-y-auto text-sm text-muted-foreground">
                         {errors.slice(0, 50).map((e, i) => <li key={i}>{e}</li>)}
-                        {errors.length > 50 && <li>+ {errors.length - 50} erro(s) adicionais...</li>}
+                        {errors.length > 50 && <li>e mais {errors.length - 50}</li>}
                     </ul>
                 </div>
             )}
-        </div>
+        </>
     );
 }

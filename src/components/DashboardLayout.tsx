@@ -8,7 +8,7 @@ import { useReceivables } from "@/hooks/useReceivables";
 import { situacaoDaConta, usePersonalBills } from "@/hooks/usePersonalBills";
 
 /** Telas em grade de duas colunas (até 1120 px). As demais usam uma coluna só, de 720 px. */
-const TELAS_EM_GRADE = ["/", "/sales", "/financial", "/stock/entrada-foto"];
+const TELAS_EM_GRADE = ["/", "/sales", "/receivables", "/financial", "/stock/entrada-foto"];
 
 /** Casca do app: menu lateral no computador, barra inferior no celular e a área de conteúdo com uma margem lateral só. */
 export function DashboardLayout({ children }: { children: React.ReactNode }) {
