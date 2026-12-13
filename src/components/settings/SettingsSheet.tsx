@@ -119,7 +119,7 @@ export function SettingsSheet({ secao, profile, onClose }: Props) {
             {secao === "vendas" && (
                 <>
                     <div className="space-y-2">
-                        <Label htmlFor="config-meta">Meta do mês (R$)</Label>
+                        <Label htmlFor="config-meta">Meta do mês</Label>
                         <MoneyInput id="config-meta" value={form.monthly_goal} onChange={(v) => mudar("monthly_goal", v)} />
                         <p className="text-sm text-muted-foreground">Quanto você quer vender por mês. Aparece no Início.</p>
                     </div>
