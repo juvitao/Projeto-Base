@@ -20,7 +20,6 @@ const FEATURE_LABELS: Record<string, string> = {
     financial: "Financeiro",
     dashboard: "Dashboard / BI",
     settings: "Configurações",
-    whatsapp: "WhatsApp",
     bulk_import: "Importação em Lote",
     ai_assistant: "Assistente IA (Áudio/Texto)",
 };

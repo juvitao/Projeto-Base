@@ -16,7 +16,6 @@ import Stock from "./pages/Stock";
 import EntradaPorFoto from "./pages/EntradaPorFoto";
 import Financial from "./pages/Financial";
 import Sales from "./pages/Sales";
-import Whatsapp from "./pages/Whatsapp";
 import SettingsPage from "./pages/Settings";
 import Login from "./pages/Login";
 import SignUp from "./pages/SignUp";
@@ -141,18 +140,6 @@ const App = () => (
                     <ProtectedRoute>
                       <DashboardLayout>
                         <Sales />
-                      </DashboardLayout>
-                    </ProtectedRoute>
-                  }
-                />
-
-
-                <Route
-                  path="/whatsapp"
-                  element={
-                    <ProtectedRoute>
-                      <DashboardLayout>
-                        <Whatsapp />
                       </DashboardLayout>
                     </ProtectedRoute>
                   }

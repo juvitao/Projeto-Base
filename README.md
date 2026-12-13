@@ -1,31 +1,27 @@
-# Novo Projeto
+# Vora
 
-Um template baseado em React + Vite com Supabase.
+Sistema de gestão para revendedora de cosméticos: vendas, clientes, cobranças do fiado, estoque e caixa.
 
-## Stack Tecnológica
+## Stack
 
-- **Frontend:** React, TypeScript, Vite
-- **UI:** shadcn-ui, Tailwind CSS
-- **Backend:** Supabase (não configurado)
+- **Front:** React, TypeScript, Vite
+- **Interface:** shadcn/ui, Tailwind CSS
+- **Banco e autenticação:** Supabase (RLS em todas as tabelas, regra de negócio em RPCs)
 
-## Setup
+## Rodar no computador
 
 ```bash
-# Instalar dependências
 npm install
-
-# Configurar variáveis de ambiente
-# Edite o arquivo .env com suas credenciais do Supabase
-
-# Iniciar servidor de desenvolvimento
 npm run dev
 ```
 
-## Configuração do Supabase
+O arquivo `.env` precisa de `VITE_SUPABASE_URL` e `VITE_SUPABASE_ANON_KEY`.
 
-1. Crie um projeto no [Supabase](https://supabase.com)
-2. Copie as credenciais para o arquivo `.env`:
-   - `VITE_SUPABASE_PROJECT_ID`
-   - `VITE_SUPABASE_PUBLISHABLE_KEY`
-   - `VITE_SUPABASE_URL`
-3. Gere os tipos TypeScript: `npx supabase gen types typescript`
+## Conferir antes de entregar
+
+```bash
+npx tsc --noEmit -p tsconfig.app.json
+npm run build
+```
+
+O plano de correções em andamento está em `docs/PLANO-CORRECOES-2026-12.md`.

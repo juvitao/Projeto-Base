@@ -46,7 +46,6 @@ import {
   Package,
   CircleDollarSign,
   ShoppingCart,
-  MessageCircle,
   Settings,
   ShieldCheck,
   Bell,
@@ -88,25 +87,22 @@ type IconComponent = LucideIcon;
 
 interface MenuItem {
   title: string;
-  transKey: string;
   url?: string;
   icon: IconComponent;
   submenu?: Array<{
     title: string;
-    transKey: string;
     url: string;
     icon: IconComponent;
   }>;
 }
 
 const mainMenuItems: MenuItem[] = [
-  { title: "DASHBOARD", transKey: "DASHBOARD", url: "/", icon: LayoutDashboard },
-  { title: "CLIENTES", transKey: "CLIENTES", url: "/clients", icon: Users },
-  { title: "ESTOQUE", transKey: "ESTOQUE", url: "/stock", icon: Package },
-  { title: "FINANCEIRO", transKey: "FINANCEIRO", url: "/financial", icon: CircleDollarSign },
-  { title: "VENDAS", transKey: "VENDAS", url: "/sales", icon: ShoppingCart },
-  { title: "WHATSAPP", transKey: "WHATSAPP", url: "/whatsapp", icon: MessageCircle },
-  { title: "CONFIGURAÇÕES", transKey: "CONFIGURACOES", url: "/settings", icon: Settings },
+  { title: "DASHBOARD", url: "/", icon: LayoutDashboard },
+  { title: "CLIENTES", url: "/clients", icon: Users },
+  { title: "ESTOQUE", url: "/stock", icon: Package },
+  { title: "FINANCEIRO", url: "/financial", icon: CircleDollarSign },
+  { title: "VENDAS", url: "/sales", icon: ShoppingCart },
+  { title: "CONFIGURAÇÕES", url: "/settings", icon: Settings },
 ];
 
 export function AppSidebar() {
