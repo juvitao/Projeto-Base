@@ -115,3 +115,16 @@ export function formatMoneyInput(value: number | null | undefined): string {
     if (value == null || !Number.isFinite(value)) return "";
     return value.toLocaleString("pt-BR", { minimumFractionDigits: 2, maximumFractionDigits: 2, useGrouping: false });
 }
+
+/**
+ * Texto curto do lançamento para a lista: o banco grava "Recebimento de fiado - Fulana (venda #31)",
+ * e o título da linha já diz a categoria. Tira o prefixo repetido e o parêntese: "Fulana · venda #31".
+ */
+export function descricaoCurta(descricao: string | null | undefined, categoria: string): string | null {
+    if (!descricao) return null;
+    let texto = descricao.trim();
+    const rotulo = getCategoryLabel(categoria);
+    if (texto.toLowerCase().startsWith(rotulo.toLowerCase())) texto = texto.slice(rotulo.length).replace(/^\s*[-–:]\s*/, "");
+    texto = texto.replace(/\s*\((venda #\d+)\)/i, " · $1").trim();
+    return texto || null;
+}

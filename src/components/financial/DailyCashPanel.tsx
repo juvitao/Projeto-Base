@@ -9,7 +9,7 @@ import { LoadError } from "@/components/shared/LoadError";
 import { ListSkeleton } from "@/components/shared/ListSkeleton";
 import { FORMAS_DO_CAIXA, useDailyCash, type FormaDoCaixa } from "@/hooks/useDailyCash";
 import { addDays, formatDateBR, getTodayStringInBrazil } from "@/lib/dateUtils";
-import { formatBRL, getCategoryLabel, getPaymentLabel } from "@/lib/financial-utils";
+import { formatBRL, getCategoryLabel, getPaymentLabel, descricaoCurta } from "@/lib/financial-utils";
 
 const NOME_DA_FORMA: Record<FormaDoCaixa, string> = {
     dinheiro: "Dinheiro",
@@ -89,7 +89,7 @@ export function DailyCashPanel() {
                                 key={l.id}
                                 data-testid="caixa-lancamento"
                                 title={getCategoryLabel(l.category)}
-                                subtitle={[l.description, l.payment_method ? getPaymentLabel(l.payment_method) : null].filter(Boolean).join(", ") || undefined}
+                                subtitle={[descricaoCurta(l.description, l.category), l.payment_method ? getPaymentLabel(l.payment_method) : null].filter(Boolean).join(" · ") || undefined}
                                 value={`${entrada ? "+" : "-"} ${formatBRL(Number(entrada ? l.net_amount ?? l.amount : l.amount))}`}
                             />
                         );

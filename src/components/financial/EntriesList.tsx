@@ -8,7 +8,7 @@ import { LoadError } from "@/components/shared/LoadError";
 import { ListSkeleton } from "@/components/shared/ListSkeleton";
 import { StatusTag } from "@/components/shared/StatusTag";
 import { formatDateBR } from "@/lib/dateUtils";
-import { formatBRL, getCategoryLabel, getPaymentLabel } from "@/lib/financial-utils";
+import { formatBRL, getCategoryLabel, getPaymentLabel, descricaoCurta } from "@/lib/financial-utils";
 import type { FinancialEntry } from "@/hooks/useFinancialEntries";
 
 interface Props {
@@ -76,9 +76,9 @@ export function EntriesList({ entries, isLoading, error, onRetry, type, onEdit, 
                         title={getCategoryLabel(entry.category)}
                         subtitle={[
                             formatDateBR(entry.entry_date),
-                            entry.description,
+                            descricaoCurta(entry.description, entry.category),
                             type === "income" && entry.payment_method ? getPaymentLabel(entry.payment_method) : null,
-                        ].filter(Boolean).join(", ")}
+                        ].filter(Boolean).join(" · ")}
                         value={valorDe(entry)}
                         tag={manual ? undefined : <StatusTag tone="neutro" icon={Lock}>Automático</StatusTag>}
                         onClick={() => (manual ? onEdit(entry) : setAutomatico(entry))}
