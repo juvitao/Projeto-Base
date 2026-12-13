@@ -54,6 +54,7 @@
   }
 
   .dark {
+    color-scheme: dark;
     --background: 240 6% 7%;
     --foreground: 240 5% 96%;
 

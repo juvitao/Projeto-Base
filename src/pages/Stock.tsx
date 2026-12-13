@@ -11,7 +11,7 @@ import { StockEditSheet } from "@/components/stock/StockEditSheet";
 import { StockHistorySheet } from "@/components/stock/StockHistorySheet";
 import { StockItemSheet, type AcaoDoItem } from "@/components/stock/StockItemSheet";
 import { StockTags } from "@/components/stock/StockTags";
-import { Page } from "@/components/shared/Page";
+import { Page, PageSplit } from "@/components/shared/Page";
 import { SectionCard } from "@/components/shared/SectionCard";
 import { ListRow } from "@/components/shared/ListRow";
 import { ListSkeleton } from "@/components/shared/ListSkeleton";
@@ -89,6 +89,8 @@ const Stock = () => {
             subtitle={grupos.todos.length === 1 ? "1 produto para vender" : `${grupos.todos.length} produtos para vender`}
             action={<Button onClick={() => setNovaEntrada(true)}><Plus /> Entrada de produto</Button>}
         >
+            <PageSplit
+                main={
             <SectionCard title={TITULO[filtro]} data-testid="lista-do-estoque">
                 {grupos.todos.length > 0 && (
                     <div className="space-y-3 p-4">
@@ -128,7 +130,8 @@ const Stock = () => {
                     ))
                 )}
             </SectionCard>
-
+                }
+                aside={
             <SectionCard title="Chegou muita coisa de uma vez?">
                 <ListRow
                     leading={<Camera aria-hidden />}
@@ -137,6 +140,8 @@ const Stock = () => {
                     to="/stock/entrada-foto"
                 />
             </SectionCard>
+                }
+            />
 
             {novaEntrada && <StockEntryDialog onClose={() => setNovaEntrada(false)} />}
 

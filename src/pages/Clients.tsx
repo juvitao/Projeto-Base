@@ -10,7 +10,7 @@ import { FilterPills } from "@/components/shared/FilterPills";
 import { ListRow, iniciais } from "@/components/shared/ListRow";
 import { ListSkeleton } from "@/components/shared/ListSkeleton";
 import { LoadError } from "@/components/shared/LoadError";
-import { Page } from "@/components/shared/Page";
+import { Page, PageSplit } from "@/components/shared/Page";
 import { SectionCard } from "@/components/shared/SectionCard";
 import { StatusTag } from "@/components/shared/StatusTag";
 import { formatBRL } from "@/lib/financial-utils";
@@ -94,6 +94,8 @@ const Clients = () => {
       subtitle={grupos.todas.length === 1 ? "1 cliente cadastrada" : `${grupos.todas.length} clientes cadastradas`}
       action={<Button onClick={() => setFormOpen(true)}><Plus /> Novo cliente</Button>}
     >
+      <PageSplit
+        main={
       <SectionCard title={TITULO[filtro]} data-testid="lista-de-clientes">
         <div className="space-y-3 p-4">
           <div className="relative">
@@ -138,7 +140,8 @@ const Clients = () => {
           </Button>
         )}
       </SectionCard>
-
+        }
+        aside={
       <SectionCard title="Tem as clientes em uma planilha?">
         <ListRow
           leading={<Upload aria-hidden />}
@@ -147,6 +150,8 @@ const Clients = () => {
           onClick={() => setBulkImportOpen(true)}
         />
       </SectionCard>
+        }
+      />
 
       <ClientDetailSheet
         client={selecionada}

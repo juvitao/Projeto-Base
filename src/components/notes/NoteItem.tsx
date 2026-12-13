@@ -47,7 +47,7 @@ export function NoteItem({ note, onToggle, onOpen }: Props) {
                 className={`flex min-w-0 flex-1 items-center gap-3 py-2 pr-4 text-left transition-colors hover:bg-muted active:bg-border focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-inset focus-visible:ring-ring ${onToggle ? "pl-1.5" : "pl-4"}`}
             >
                 <span className="min-w-0 flex-1">
-                    <span className={`block truncate text-base font-medium ${feito ? "text-muted-foreground line-through" : ""}`}>{primeiraLinha}</span>
+                    <span className={`line-clamp-2 break-words text-base font-medium ${feito ? "text-muted-foreground line-through" : ""}`}>{primeiraLinha}</span>
                     <span className={`block text-sm ${quando?.atrasado ? "text-destructive-text" : "text-muted-foreground"}`}>
                         {feito
                             ? `Feito em ${formatDateBR(note.done_at)}`

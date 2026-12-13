@@ -65,3 +65,16 @@ export function Page({ title, subtitle, action, backTo, onBack, children }: Prop
 export function PageGrid({ children, className }: { children: ReactNode; className?: string }) {
     return <div className={cn("grid gap-4 lg:grid-cols-2", className)}>{children}</div>;
 }
+
+/**
+ * Tela de lista: no computador a lista ocupa dois terços e os cards de apoio ficam na coluna ao lado,
+ * alinhados no topo. No celular vira uma coluna só, com a lista primeiro.
+ */
+export function PageSplit({ main, aside }: { main: ReactNode; aside: ReactNode }) {
+    return (
+        <div className="grid gap-4 lg:grid-cols-[minmax(0,2fr)_minmax(0,1fr)] lg:items-start">
+            <div className="min-w-0 space-y-4">{main}</div>
+            <div className="min-w-0 space-y-4">{aside}</div>
+        </div>
+    );
+}
