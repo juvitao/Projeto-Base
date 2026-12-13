@@ -597,6 +597,13 @@ export type Database = {
             referencedRelation: "master_brands"
             referencedColumns: ["id"]
           },
+          {
+            foreignKeyName: "master_products_brand_id_fkey"
+            columns: ["brand_id"]
+            isOneToOne: false
+            referencedRelation: "vora_inventory_view"
+            referencedColumns: ["brand_id"]
+          },
         ]
       }
       member_access_levels: {
@@ -739,6 +746,8 @@ export type Database = {
       vora_clients: {
         Row: {
           address: string | null
+          archived_at: string | null
+          birth_date: string | null
           created_at: string | null
           email: string | null
           gender: string | null
@@ -746,6 +755,7 @@ export type Database = {
           name: string
           notes: string | null
           phone: string
+          phone_normalized: string | null
           status: string | null
           updated_at: string | null
           user_id: string
@@ -753,6 +763,8 @@ export type Database = {
         ComputedFields: never
         Insert: {
           address?: string | null
+          archived_at?: string | null
+          birth_date?: string | null
           created_at?: string | null
           email?: string | null
           gender?: string | null
@@ -760,12 +772,15 @@ export type Database = {
           name: string
           notes?: string | null
           phone: string
+          phone_normalized?: never
           status?: string | null
           updated_at?: string | null
           user_id?: string
         }
         Update: {
           address?: string | null
+          archived_at?: string | null
+          birth_date?: string | null
           created_at?: string | null
           email?: string | null
           gender?: string | null
@@ -773,6 +788,7 @@ export type Database = {
           name?: string
           notes?: string | null
           phone?: string
+          phone_normalized?: never
           status?: string | null
           updated_at?: string | null
           user_id?: string
@@ -790,6 +806,8 @@ export type Database = {
           id: string
           net_amount: number | null
           payment_method: string | null
+          sale_id: string | null
+          source: string
           type: string
           updated_at: string | null
           user_id: string
@@ -805,6 +823,8 @@ export type Database = {
           id?: string
           net_amount?: number | null
           payment_method?: string | null
+          sale_id?: string | null
+          source?: string
           type: string
           updated_at?: string | null
           user_id: string
@@ -819,19 +839,39 @@ export type Database = {
           id?: string
           net_amount?: number | null
           payment_method?: string | null
+          sale_id?: string | null
+          source?: string
           type?: string
           updated_at?: string | null
           user_id?: string
         }
-        Relationships: []
+        Relationships: [
+          {
+            foreignKeyName: "vora_financial_entries_sale_id_fkey"
+            columns: ["sale_id"]
+            isOneToOne: false
+            referencedRelation: "vora_sales"
+            referencedColumns: ["id"]
+          },
+          {
+            foreignKeyName: "vora_financial_entries_sale_id_fkey"
+            columns: ["sale_id"]
+            isOneToOne: false
+            referencedRelation: "vora_sales_view"
+            referencedColumns: ["id"]
+          },
+        ]
       }
       vora_inventory: {
         Row: {
+          archived_at: string | null
           cost_price: number
           created_at: string | null
           expiration_date: string | null
+          expires_on: string | null
           id: string
           master_product_id: string
+          min_quantity: number
           quantity: number
           sale_price: number
           updated_at: string | null
@@ -839,28 +879,118 @@ export type Database = {
         }
         ComputedFields: never
         Insert: {
+          archived_at?: string | null
           cost_price?: number
           created_at?: string | null
           expiration_date?: string | null
+          expires_on?: string | null
           id?: string
           master_product_id: string
+          min_quantity?: number
           quantity?: number
           sale_price?: number
           updated_at?: string | null
           user_id: string
         }
         Update: {
+          archived_at?: string | null
           cost_price?: number
           created_at?: string | null
           expiration_date?: string | null
+          expires_on?: string | null
           id?: string
           master_product_id?: string
+          min_quantity?: number
           quantity?: number
           sale_price?: number
           updated_at?: string | null
           user_id?: string
         }
-        Relationships: []
+        Relationships: [
+          {
+            foreignKeyName: "vora_inventory_master_product_id_fkey"
+            columns: ["master_product_id"]
+            isOneToOne: false
+            referencedRelation: "master_products"
+            referencedColumns: ["id"]
+          },
+        ]
+      }
+      vora_inventory_movements: {
+        Row: {
+          created_at: string
+          financial_entry_id: string | null
+          id: string
+          inventory_id: string
+          kind: string
+          quantity_delta: number
+          reason: string | null
+          sale_id: string | null
+          unit_cost: number
+          user_id: string
+        }
+        ComputedFields: never
+        Insert: {
+          created_at?: string
+          financial_entry_id?: string | null
+          id?: string
+          inventory_id: string
+          kind: string
+          quantity_delta: number
+          reason?: string | null
+          sale_id?: string | null
+          unit_cost?: number
+          user_id?: string
+        }
+        Update: {
+          created_at?: string
+          financial_entry_id?: string | null
+          id?: string
+          inventory_id?: string
+          kind?: string
+          quantity_delta?: number
+          reason?: string | null
+          sale_id?: string | null
+          unit_cost?: number
+          user_id?: string
+        }
+        Relationships: [
+          {
+            foreignKeyName: "vora_inventory_movements_financial_entry_id_fkey"
+            columns: ["financial_entry_id"]
+            isOneToOne: false
+            referencedRelation: "vora_financial_entries"
+            referencedColumns: ["id"]
+          },
+          {
+            foreignKeyName: "vora_inventory_movements_inventory_id_fkey"
+            columns: ["inventory_id"]
+            isOneToOne: false
+            referencedRelation: "vora_inventory"
+            referencedColumns: ["id"]
+          },
+          {
+            foreignKeyName: "vora_inventory_movements_inventory_id_fkey"
+            columns: ["inventory_id"]
+            isOneToOne: false
+            referencedRelation: "vora_inventory_view"
+            referencedColumns: ["id"]
+          },
+          {
+            foreignKeyName: "vora_inventory_movements_sale_id_fkey"
+            columns: ["sale_id"]
+            isOneToOne: false
+            referencedRelation: "vora_sales"
+            referencedColumns: ["id"]
+          },
+          {
+            foreignKeyName: "vora_inventory_movements_sale_id_fkey"
+            columns: ["sale_id"]
+            isOneToOne: false
+            referencedRelation: "vora_sales_view"
+            referencedColumns: ["id"]
+          },
+        ]
       }
       vora_payments: {
         Row: {
@@ -896,6 +1026,13 @@ export type Database = {
             foreignKeyName: "vora_payments_client_id_fkey"
             columns: ["client_id"]
             isOneToOne: false
+            referencedRelation: "vora_client_balances"
+            referencedColumns: ["client_id"]
+          },
+          {
+            foreignKeyName: "vora_payments_client_id_fkey"
+            columns: ["client_id"]
+            isOneToOne: false
             referencedRelation: "vora_clients"
             referencedColumns: ["id"]
           },
@@ -906,7 +1043,97 @@ export type Database = {
             referencedRelation: "vora_sales"
             referencedColumns: ["id"]
           },
+          {
+            foreignKeyName: "vora_payments_sale_id_fkey"
+            columns: ["sale_id"]
+            isOneToOne: false
+            referencedRelation: "vora_sales_view"
+            referencedColumns: ["id"]
+          },
         ]
+      }
+      vora_personal_bills: {
+        Row: {
+          amount: number
+          category: string
+          created_at: string
+          description: string
+          due_date: string
+          id: string
+          notes: string | null
+          paid_at: string | null
+          recurrence: string
+          recurrence_day: number | null
+          series_id: string
+          updated_at: string
+          user_id: string
+        }
+        ComputedFields: never
+        Insert: {
+          amount: number
+          category?: string
+          created_at?: string
+          description: string
+          due_date: string
+          id?: string
+          notes?: string | null
+          paid_at?: string | null
+          recurrence?: string
+          recurrence_day?: number | null
+          series_id?: string
+          updated_at?: string
+          user_id?: string
+        }
+        Update: {
+          amount?: number
+          category?: string
+          created_at?: string
+          description?: string
+          due_date?: string
+          id?: string
+          notes?: string | null
+          paid_at?: string | null
+          recurrence?: string
+          recurrence_day?: number | null
+          series_id?: string
+          updated_at?: string
+          user_id?: string
+        }
+        Relationships: []
+      }
+      vora_personal_notes: {
+        Row: {
+          content: string
+          created_at: string
+          done_at: string | null
+          due_on: string | null
+          id: string
+          kind: string
+          updated_at: string
+          user_id: string
+        }
+        ComputedFields: never
+        Insert: {
+          content: string
+          created_at?: string
+          done_at?: string | null
+          due_on?: string | null
+          id?: string
+          kind?: string
+          updated_at?: string
+          user_id?: string
+        }
+        Update: {
+          content?: string
+          created_at?: string
+          done_at?: string | null
+          due_on?: string | null
+          id?: string
+          kind?: string
+          updated_at?: string
+          user_id?: string
+        }
+        Relationships: []
       }
       vora_plans: {
         Row: {
@@ -976,9 +1203,12 @@ export type Database = {
       vora_profiles: {
         Row: {
           business_name: string | null
+          charge_message_template: string | null
           created_at: string | null
+          default_commission: number | null
           id: string
           is_active: boolean | null
+          monthly_goal: number | null
           phone: string | null
           plan_id: string | null
           role: string
@@ -988,9 +1218,12 @@ export type Database = {
         ComputedFields: never
         Insert: {
           business_name?: string | null
+          charge_message_template?: string | null
           created_at?: string | null
+          default_commission?: number | null
           id?: string
           is_active?: boolean | null
+          monthly_goal?: number | null
           phone?: string | null
           plan_id?: string | null
           role?: string
@@ -999,9 +1232,12 @@ export type Database = {
         }
         Update: {
           business_name?: string | null
+          charge_message_template?: string | null
           created_at?: string | null
+          default_commission?: number | null
           id?: string
           is_active?: boolean | null
+          monthly_goal?: number | null
           phone?: string | null
           plan_id?: string | null
           role?: string
@@ -1018,15 +1254,126 @@ export type Database = {
           },
         ]
       }
+      vora_receivable_deferrals: {
+        Row: {
+          created_at: string
+          days: number
+          id: string
+          new_due_date: string
+          previous_due_date: string
+          reason: string
+          receivable_id: string
+          user_id: string
+        }
+        ComputedFields: never
+        Insert: {
+          created_at?: string
+          days: number
+          id?: string
+          new_due_date: string
+          previous_due_date: string
+          reason: string
+          receivable_id: string
+          user_id?: string
+        }
+        Update: {
+          created_at?: string
+          days?: number
+          id?: string
+          new_due_date?: string
+          previous_due_date?: string
+          reason?: string
+          receivable_id?: string
+          user_id?: string
+        }
+        Relationships: [
+          {
+            foreignKeyName: "vora_receivable_deferrals_receivable_id_fkey"
+            columns: ["receivable_id"]
+            isOneToOne: false
+            referencedRelation: "vora_receivables"
+            referencedColumns: ["id"]
+          },
+          {
+            foreignKeyName: "vora_receivable_deferrals_receivable_id_fkey"
+            columns: ["receivable_id"]
+            isOneToOne: false
+            referencedRelation: "vora_receivables_view"
+            referencedColumns: ["id"]
+          },
+        ]
+      }
+      vora_receivable_payments: {
+        Row: {
+          amount: number
+          created_at: string
+          financial_entry_id: string
+          id: string
+          note: string | null
+          paid_on: string
+          payment_method: string
+          receivable_id: string
+          user_id: string
+        }
+        ComputedFields: never
+        Insert: {
+          amount: number
+          created_at?: string
+          financial_entry_id: string
+          id?: string
+          note?: string | null
+          paid_on: string
+          payment_method: string
+          receivable_id: string
+          user_id?: string
+        }
+        Update: {
+          amount?: number
+          created_at?: string
+          financial_entry_id?: string
+          id?: string
+          note?: string | null
+          paid_on?: string
+          payment_method?: string
+          receivable_id?: string
+          user_id?: string
+        }
+        Relationships: [
+          {
+            foreignKeyName: "vora_receivable_payments_financial_entry_id_fkey"
+            columns: ["financial_entry_id"]
+            isOneToOne: false
+            referencedRelation: "vora_financial_entries"
+            referencedColumns: ["id"]
+          },
+          {
+            foreignKeyName: "vora_receivable_payments_receivable_id_fkey"
+            columns: ["receivable_id"]
+            isOneToOne: false
+            referencedRelation: "vora_receivables"
+            referencedColumns: ["id"]
+          },
+          {
+            foreignKeyName: "vora_receivable_payments_receivable_id_fkey"
+            columns: ["receivable_id"]
+            isOneToOne: false
+            referencedRelation: "vora_receivables_view"
+            referencedColumns: ["id"]
+          },
+        ]
+      }
       vora_receivables: {
         Row: {
           amount_due: number
-          amount_paid: number | null
+          amount_paid: number
+          client_id: string | null
           client_name: string
           created_at: string | null
           due_date: string
           id: string
+          installment_number: number | null
           notes: string | null
+          original_due_date: string
           payment_date: string | null
           products: string | null
           sale_id: string | null
@@ -1037,12 +1384,15 @@ export type Database = {
         ComputedFields: never
         Insert: {
           amount_due: number
-          amount_paid?: number | null
+          amount_paid?: number
+          client_id?: string | null
           client_name: string
           created_at?: string | null
           due_date: string
           id?: string
+          installment_number?: number | null
           notes?: string | null
+          original_due_date: string
           payment_date?: string | null
           products?: string | null
           sale_id?: string | null
@@ -1052,12 +1402,15 @@ export type Database = {
         }
         Update: {
           amount_due?: number
-          amount_paid?: number | null
+          amount_paid?: number
+          client_id?: string | null
           client_name?: string
           created_at?: string | null
           due_date?: string
           id?: string
+          installment_number?: number | null
           notes?: string | null
+          original_due_date?: string
           payment_date?: string | null
           products?: string | null
           sale_id?: string | null
@@ -1067,10 +1420,31 @@ export type Database = {
         }
         Relationships: [
           {
+            foreignKeyName: "vora_receivables_client_id_fkey"
+            columns: ["client_id"]
+            isOneToOne: false
+            referencedRelation: "vora_client_balances"
+            referencedColumns: ["client_id"]
+          },
+          {
+            foreignKeyName: "vora_receivables_client_id_fkey"
+            columns: ["client_id"]
+            isOneToOne: false
+            referencedRelation: "vora_clients"
+            referencedColumns: ["id"]
+          },
+          {
             foreignKeyName: "vora_receivables_sale_id_fkey"
             columns: ["sale_id"]
             isOneToOne: false
             referencedRelation: "vora_sales"
+            referencedColumns: ["id"]
+          },
+          {
+            foreignKeyName: "vora_receivables_sale_id_fkey"
+            columns: ["sale_id"]
+            isOneToOne: false
+            referencedRelation: "vora_sales_view"
             referencedColumns: ["id"]
           },
         ]
@@ -1080,37 +1454,57 @@ export type Database = {
           cost_price: number | null
           created_at: string | null
           id: string
+          inventory_id: string | null
           name: string
           needs_ordering: boolean | null
           product_id: string | null
           quantity: number
           sale_id: string | null
           unit_price: number
+          user_id: string | null
         }
         ComputedFields: never
         Insert: {
           cost_price?: number | null
           created_at?: string | null
           id?: string
+          inventory_id?: string | null
           name: string
           needs_ordering?: boolean | null
           product_id?: string | null
           quantity: number
           sale_id?: string | null
           unit_price: number
+          user_id?: string | null
         }
         Update: {
           cost_price?: number | null
           created_at?: string | null
           id?: string
+          inventory_id?: string | null
           name?: string
           needs_ordering?: boolean | null
           product_id?: string | null
           quantity?: number
           sale_id?: string | null
           unit_price?: number
+          user_id?: string | null
         }
         Relationships: [
+          {
+            foreignKeyName: "vora_sale_items_inventory_id_fkey"
+            columns: ["inventory_id"]
+            isOneToOne: false
+            referencedRelation: "vora_inventory"
+            referencedColumns: ["id"]
+          },
+          {
+            foreignKeyName: "vora_sale_items_inventory_id_fkey"
+            columns: ["inventory_id"]
+            isOneToOne: false
+            referencedRelation: "vora_inventory_view"
+            referencedColumns: ["id"]
+          },
           {
             foreignKeyName: "vora_sale_items_sale_id_fkey"
             columns: ["sale_id"]
@@ -1118,53 +1512,85 @@ export type Database = {
             referencedRelation: "vora_sales"
             referencedColumns: ["id"]
           },
+          {
+            foreignKeyName: "vora_sale_items_sale_id_fkey"
+            columns: ["sale_id"]
+            isOneToOne: false
+            referencedRelation: "vora_sales_view"
+            referencedColumns: ["id"]
+          },
         ]
       }
       vora_sales: {
         Row: {
+          cancel_reason: string | null
+          cancelled_at: string | null
           client_id: string | null
           created_at: string | null
           discount: number | null
           display_id: number
+          down_payment: number
+          down_payment_method: string | null
           first_installment_date: string | null
           id: string
           installments: number | null
+          notes: string | null
           paid: boolean | null
           payment_method: string | null
           sale_date: string | null
+          status: string
           total_amount: number | null
           user_id: string
         }
         ComputedFields: never
         Insert: {
+          cancel_reason?: string | null
+          cancelled_at?: string | null
           client_id?: string | null
           created_at?: string | null
           discount?: number | null
           display_id?: number
+          down_payment?: number
+          down_payment_method?: string | null
           first_installment_date?: string | null
           id?: string
           installments?: number | null
+          notes?: string | null
           paid?: boolean | null
           payment_method?: string | null
           sale_date?: string | null
+          status?: string
           total_amount?: number | null
           user_id?: string
         }
         Update: {
+          cancel_reason?: string | null
+          cancelled_at?: string | null
           client_id?: string | null
           created_at?: string | null
           discount?: number | null
           display_id?: number
+          down_payment?: number
+          down_payment_method?: string | null
           first_installment_date?: string | null
           id?: string
           installments?: number | null
+          notes?: string | null
           paid?: boolean | null
           payment_method?: string | null
           sale_date?: string | null
+          status?: string
           total_amount?: number | null
           user_id?: string
         }
         Relationships: [
+          {
+            foreignKeyName: "vora_sales_client_id_fkey"
+            columns: ["client_id"]
+            isOneToOne: false
+            referencedRelation: "vora_client_balances"
+            referencedColumns: ["client_id"]
+          },
           {
             foreignKeyName: "vora_sales_client_id_fkey"
             columns: ["client_id"]
@@ -1277,24 +1703,176 @@ export type Database = {
       }
     }
     Views: {
-      [_ in never]: never
+      vora_cash_daily: {
+        Row: {
+          entradas: number | null
+          entry_date: string | null
+          saidas: number | null
+          saldo: number | null
+          user_id: string | null
+        }
+        ComputedFields: never
+        Relationships: []
+      }
+      vora_client_balances: {
+        Row: {
+          archived_at: string | null
+          client_id: string | null
+          last_sale_at: string | null
+          name: string | null
+          next_due_date: string | null
+          open_balance: number | null
+          overdue_balance: number | null
+          overdue_count: number | null
+          phone_normalized: string | null
+          sales_count: number | null
+          total_purchased: number | null
+          user_id: string | null
+        }
+        ComputedFields: never
+        Relationships: []
+      }
+      vora_inventory_view: {
+        Row: {
+          archived_at: string | null
+          brand_id: string | null
+          brand_name: string | null
+          category: string | null
+          cost_price: number | null
+          expires_on: string | null
+          expiry_status: string | null
+          id: string | null
+          is_low_stock: boolean | null
+          margin_percent: number | null
+          master_product_id: string | null
+          min_quantity: number | null
+          product_name: string | null
+          quantity: number | null
+          sale_price: number | null
+          stock_cost_value: number | null
+          stock_sale_value: number | null
+          updated_at: string | null
+          user_id: string | null
+        }
+        ComputedFields: never
+        Relationships: [
+          {
+            foreignKeyName: "vora_inventory_master_product_id_fkey"
+            columns: ["master_product_id"]
+            isOneToOne: false
+            referencedRelation: "master_products"
+            referencedColumns: ["id"]
+          },
+        ]
+      }
+      vora_receivables_view: {
+        Row: {
+          amount_due: number | null
+          amount_paid: number | null
+          balance: number | null
+          client_id: string | null
+          client_name: string | null
+          client_phone: string | null
+          created_at: string | null
+          days_overdue: number | null
+          deferral_count: number | null
+          due_date: string | null
+          id: string | null
+          installment_number: number | null
+          is_deferred: boolean | null
+          is_overdue: boolean | null
+          last_deferral_reason: string | null
+          notes: string | null
+          original_due_date: string | null
+          payment_date: string | null
+          products: string | null
+          sale_display_id: number | null
+          sale_id: string | null
+          status: string | null
+          user_id: string | null
+        }
+        ComputedFields: never
+        Relationships: [
+          {
+            foreignKeyName: "vora_receivables_client_id_fkey"
+            columns: ["client_id"]
+            isOneToOne: false
+            referencedRelation: "vora_client_balances"
+            referencedColumns: ["client_id"]
+          },
+          {
+            foreignKeyName: "vora_receivables_client_id_fkey"
+            columns: ["client_id"]
+            isOneToOne: false
+            referencedRelation: "vora_clients"
+            referencedColumns: ["id"]
+          },
+          {
+            foreignKeyName: "vora_receivables_sale_id_fkey"
+            columns: ["sale_id"]
+            isOneToOne: false
+            referencedRelation: "vora_sales"
+            referencedColumns: ["id"]
+          },
+          {
+            foreignKeyName: "vora_receivables_sale_id_fkey"
+            columns: ["sale_id"]
+            isOneToOne: false
+            referencedRelation: "vora_sales_view"
+            referencedColumns: ["id"]
+          },
+        ]
+      }
+      vora_sales_view: {
+        Row: {
+          cancel_reason: string | null
+          cancelled_at: string | null
+          card_fees: number | null
+          client_id: string | null
+          client_name: string | null
+          client_phone: string | null
+          cost_total: number | null
+          discount: number | null
+          display_id: number | null
+          down_payment: number | null
+          id: string | null
+          installments: number | null
+          items_without_cost: number | null
+          margin_percent: number | null
+          notes: string | null
+          open_balance: number | null
+          payment_method: string | null
+          profit: number | null
+          received: number | null
+          sale_date: string | null
+          sale_day: string | null
+          status: string | null
+          total_amount: number | null
+          user_id: string | null
+        }
+        ComputedFields: never
+        Relationships: [
+          {
+            foreignKeyName: "vora_sales_client_id_fkey"
+            columns: ["client_id"]
+            isOneToOne: false
+            referencedRelation: "vora_client_balances"
+            referencedColumns: ["client_id"]
+          },
+          {
+            foreignKeyName: "vora_sales_client_id_fkey"
+            columns: ["client_id"]
+            isOneToOne: false
+            referencedRelation: "vora_clients"
+            referencedColumns: ["id"]
+          },
+        ]
+      }
     }
     Functions: {
-      bulk_add_to_inventory: { Args: { p_items: Json }; Returns: number }
-      create_sale_with_receivables: {
-        Args: {
-          p_client_id: string
-          p_discount: number
-          p_first_installment_date: string
-          p_installments: number
-          p_items: Json
-          p_payment_method: string
-          p_receivables: Json
-          p_sale_date: string
-          p_total_amount: number
-          p_user_id: string
-        }
-        Returns: string
+      bulk_add_to_inventory: {
+        Args: { p_items: Json; p_registrar_despesa?: boolean }
+        Returns: number
       }
       create_workspace_for_user: {
         Args: {
@@ -1321,33 +1899,119 @@ export type Database = {
           isSetofReturn: true
         }
       }
-      delete_sale_atomic: {
-        Args: { p_sale_id: string; p_user_id: string }
+      vora_adiar_parcela: {
+        Args: { p_days: number; p_reason: string; p_receivable_id: string }
+        Returns: string
+      }
+      vora_ajustar_estoque: {
+        Args: {
+          p_inventory_id: string
+          p_new_quantity: number
+          p_reason: string
+        }
         Returns: undefined
       }
-      get_delinquent_clients: {
-        Args: { p_limit?: number; p_user_id: string }
+      vora_cancelar_venda: {
+        Args: {
+          p_devolver_dinheiro?: boolean
+          p_reason: string
+          p_sale_id: string
+        }
+        Returns: undefined
+      }
+      vora_criar_venda: {
+        Args: {
+          p_card_fee_percent?: number
+          p_client_id: string
+          p_discount: number
+          p_down_payment?: number
+          p_down_payment_method?: string
+          p_installments?: Json
+          p_items: Json
+          p_notes?: string
+          p_payment_method: string
+          p_sale_date: string
+        }
+        Returns: string
+      }
+      vora_dashboard_resumo: {
+        Args: { p_ate?: string; p_de?: string }
         Returns: {
-          client_id: string
-          client_name: string
-          client_phone: string
-          overdue_amount: number
-          overdue_count: number
+          a_receber: number
+          atrasado: number
+          atrasado_qtd: number
+          caixa_dia_entradas: number
+          caixa_dia_saidas: number
+          caixa_dia_saldo: number
+          contas_pessoais_semana_qtd: number
+          contas_pessoais_semana_total: number
+          contas_pessoais_vencidas_qtd: number
+          custo_vendido: number
+          despesas: number
+          estoque_baixo_qtd: number
+          estoque_valor_custo: number
+          estoque_valor_venda: number
+          estoque_vencendo_qtd: number
+          lucro: number
+          margem_percent: number
+          periodo_ate: string
+          periodo_de: string
+          recebido: number
+          taxas_cartao: number
+          vendas_qtd: number
+          vendas_total: number
         }[]
       }
-      get_top_clients: {
-        Args: { p_limit?: number; p_user_id: string }
+      vora_entrada_estoque: {
+        Args: {
+          p_entry_date?: string
+          p_expires_on?: string
+          p_master_product_id: string
+          p_min_quantity?: number
+          p_payment_method?: string
+          p_quantity: number
+          p_registrar_despesa?: boolean
+          p_sale_price: number
+          p_unit_cost: number
+        }
+        Returns: string
+      }
+      vora_estornar_recebimento: {
+        Args: { p_payment_id: string }
+        Returns: undefined
+      }
+      vora_excluir_venda: { Args: { p_sale_id: string }; Returns: undefined }
+      vora_hoje: { Args: Record<PropertyKey, never>; Returns: string }
+      vora_importar_clientes: {
+        Args: { p_clients: Json }
         Returns: {
-          client_id: string
-          client_name: string
-          client_phone: string
-          on_time_payments: number
-          total_paid: number
-          total_purchases: number
+          ignorados: number
+          importados: number
         }[]
       }
-      get_top_products: {
-        Args: { p_limit?: number; p_user_id: string }
+      vora_is_admin: { Args: Record<PropertyKey, never>; Returns: boolean }
+      vora_normalizar_telefone: {
+        Args: { p_telefone: string }
+        Returns: string
+      }
+      vora_pagar_conta_pessoal: {
+        Args: { p_bill_id: string; p_paid_on?: string }
+        Returns: string
+      }
+      vora_parse_validade: { Args: { p_texto: string }; Returns: string }
+      vora_receber_parcela: {
+        Args: {
+          p_amount: number
+          p_card_fee_percent?: number
+          p_note?: string
+          p_paid_on?: string
+          p_payment_method: string
+          p_receivable_id: string
+        }
+        Returns: string
+      }
+      vora_top_produtos: {
+        Args: { p_ate?: string; p_de?: string; p_limit?: number }
         Returns: {
           brand_name: string
           product_name: string
@@ -1355,7 +2019,6 @@ export type Database = {
           total_revenue: number
         }[]
       }
-      vora_is_admin: { Args: Record<PropertyKey, never>; Returns: boolean }
     }
     Enums: {
       [_ in never]: never

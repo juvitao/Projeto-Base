@@ -29,7 +29,7 @@ import {
 import { formatBRL } from "@/lib/financial-utils";
 import { useClientSearch } from "@/hooks/useClientSearch";
 import { useInventory, type InventoryWithProduct } from "@/hooks/useInventory";
-import { QuickClientDialog } from "./QuickClientDialog";
+import { ClientFormDialog } from "@/components/clients/ClientFormDialog";
 import { MoneyInput } from "@/components/shared/MoneyInput";
 import { LoadError } from "@/components/shared/LoadError";
 import { addDays, brazilDayToTimestamp, getTodayStringInBrazil } from "@/lib/dateUtils";
@@ -258,7 +258,7 @@ export function SaleFormSheet({ open, onClose, onSave }: Props) {
                                 <div className="flex items-center justify-between">
                                     <Label className="text-sm font-bold">Cliente</Label>
                                     <Button variant="ghost" size="sm" className="h-7 text-xs gap-1" onClick={() => setQuickClientOpen(true)}>
-                                        <UserPlus className="h-3.5 w-3.5" /> Criar Rápido
+                                        <UserPlus className="h-3.5 w-3.5" /> Novo cliente
                                     </Button>
                                 </div>
                                 {selectedClient ? (
@@ -560,10 +560,13 @@ export function SaleFormSheet({ open, onClose, onSave }: Props) {
                 </SheetContent>
             </Sheet>
 
-            <QuickClientDialog
+            <ClientFormDialog
                 open={quickClientOpen}
                 onClose={() => setQuickClientOpen(false)}
-                onCreated={(c) => setSelectedClient(c as any)}
+                initialName={clientQuery}
+                onSaved={(c) => { setSelectedClient(c); setClientQuery(""); }}
+                onUseExisting={(c) => { setSelectedClient(c); setClientQuery(""); }}
+                useExistingLabel="Usar esta cliente na venda"
             />
         </>
     );

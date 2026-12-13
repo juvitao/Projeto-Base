@@ -1,7 +1,8 @@
-import { useState, useEffect, useMemo, useCallback } from "react";
+import { useEffect, useState } from "react";
 import {
     Dialog,
     DialogContent,
+    DialogDescription,
     DialogHeader,
     DialogTitle,
 } from "@/components/ui/dialog";
@@ -11,63 +12,43 @@ import { Textarea } from "@/components/ui/textarea";
 import { Separator } from "@/components/ui/separator";
 import { ScrollArea } from "@/components/ui/scroll-area";
 import {
-    User,
-    Phone,
+    AlertCircle,
+    Archive,
+    ArchiveRestore,
+    Cake,
+    Calendar,
+    Check,
+    CircleDollarSign,
+    Loader2,
     Mail,
     MapPin,
-    ShoppingCart,
-    Calendar,
-    CircleDollarSign,
-    AlertTriangle,
-    CheckCircle2,
-    Clock,
-    Loader2,
-    StickyNote,
+    Pencil,
+    Phone,
     Save,
-    Trash2,
+    ShoppingCart,
+    StickyNote,
 } from "lucide-react";
-import { supabase } from "@/integrations/supabase/client";
 import { useToast } from "@/hooks/use-toast";
 import { formatBRL } from "@/lib/financial-utils";
 import { formatDateBR } from "@/lib/dateUtils";
 import { traduzErro } from "@/lib/errors";
 import { LoadError } from "@/components/shared/LoadError";
 import { ConfirmDeleteDialog } from "@/components/shared/ConfirmDeleteDialog";
+import { ClientFormDialog } from "@/components/clients/ClientFormDialog";
+import {
+    useArchiveClient,
+    useClientHistory,
+    useSaveClientNotes,
+    type ClienteDaLista,
+    type ParcelaDaCliente,
+} from "@/hooks/useClients";
 
 interface ClientDetailModalProps {
-    clientId: string | null;
+    /** Cliente aberta, vinda da lista em cache: editar ou arquivar reflete aqui na hora. */
+    client: ClienteDaLista | null;
     onClose: () => void;
-    /** Chamado depois que a cliente foi excluída, para a lista se atualizar. */
-    onDeleted: () => void;
-}
-
-interface ClientFull {
-    id: string;
-    name: string;
-    phone: string;
-    email?: string | null;
-    address?: string | null;
-    notes?: string | null;
-    created_at?: string;
-}
-
-interface SaleDetail {
-    id: string;
-    sale_date: string | null;
-    total_amount: number;
-    payment_method: string;
-    paid: boolean;
-    items: { name: string; quantity: number; unit_price: number }[];
-}
-
-interface ReceivableDetail {
-    id: string;
-    sale_id: string;
-    installment_number: number;
-    amount_due: number;
-    amount_paid: number;
-    due_date: string;
-    status: string;
+    /** Abre a ficha de outra cliente (a dona de um telefone repetido). */
+    onOpenOther: (clientId: string) => void;
 }
 
 const PAYMENT_LABELS: Record<string, string> = {
@@ -75,350 +56,293 @@ const PAYMENT_LABELS: Record<string, string> = {
     pix: "Pix",
     debito: "Débito",
     credito: "Crédito",
-    fiado: "Venda na Confiança",
+    fiado: "Fiado",
 };
 
-const STATUS_CONFIG: Record<string, { label: string; color: string; icon: typeof CheckCircle2 }> = {
-    paid: { label: "Pago", color: "text-emerald-500 bg-emerald-500/10", icon: CheckCircle2 },
-    pending: { label: "Pendente", color: "text-yellow-500 bg-yellow-500/10", icon: Clock },
-    overdue: { label: "Vencida", color: "text-red-500 bg-red-500/10", icon: AlertTriangle },
-};
+/** Situação da parcela pelo que a view entrega: o atraso é calculado no banco, não gravado. */
+function situacaoDaParcela(p: ParcelaDaCliente): { texto: string; classe: string; icone?: typeof Check } {
+    if (p.status === "paid") return { texto: "Pago", classe: "bg-primary/10 text-primary", icone: Check };
+    if (p.status === "cancelled") return { texto: "Cancelada", classe: "bg-muted text-muted-foreground" };
+    if (p.is_overdue) return { texto: "Atrasado", classe: "bg-destructive/10 text-destructive", icone: AlertCircle };
+    return { texto: "Em dia", classe: "bg-muted text-muted-foreground" };
+}
 
-export function ClientDetailModal({ clientId, onClose, onDeleted }: ClientDetailModalProps) {
+function prazoDaParcela(p: ParcelaDaCliente): string {
+    if (p.status === "paid" || p.status === "cancelled") return `Vencimento ${formatDateBR(p.due_date)}`;
+    if (p.is_overdue) return p.days_overdue === 1 ? "Venceu ontem" : `Venceu há ${p.days_overdue} dias`;
+    return `Vence ${formatDateBR(p.due_date)}`;
+}
+
+export function ClientDetailModal({ client, onClose, onOpenOther }: ClientDetailModalProps) {
     const { toast } = useToast();
-    const [client, setClient] = useState<ClientFull | null>(null);
-    const [sales, setSales] = useState<SaleDetail[]>([]);
-    const [receivables, setReceivables] = useState<ReceivableDetail[]>([]);
-    const [isLoading, setIsLoading] = useState(true);
-    const [loadError, setLoadError] = useState<string | null>(null);
-    const [confirmDeleteOpen, setConfirmDeleteOpen] = useState(false);
+    const { sales, receivables, isLoading, error: historyError, refetch } = useClientHistory(client?.id ?? null);
+    const { saveNotes, isSavingNotes } = useSaveClientNotes();
+    const { archiveClient, isArchiving } = useArchiveClient();
     const [notes, setNotes] = useState("");
-    const [isSavingNotes, setIsSavingNotes] = useState(false);
+    const [editOpen, setEditOpen] = useState(false);
+    const [confirmArchiveOpen, setConfirmArchiveOpen] = useState(false);
 
-    const load = useCallback(async () => {
-        if (!clientId) return;
-        setIsLoading(true);
-        try {
-            const { data: clientData, error: erroCliente } = await supabase
-                .from("vora_clients")
-                .select("*")
-                .eq("id", clientId)
-                .maybeSingle();
-            if (erroCliente) throw erroCliente;
-            // "notes" existe no banco mas não nos tipos gerados (desatualizados)
-            const clienteCompleto = clientData as ClientFull | null;
-            setClient(clienteCompleto);
-            setNotes(clienteCompleto?.notes || "");
-
-            const { data: salesData, error: erroVendas } = await supabase
-                .from("vora_sales")
-                .select("*")
-                .eq("client_id", clientId)
-                .order("sale_date", { ascending: false });
-            if (erroVendas) throw erroVendas;
-
-            const saleIds = (salesData ?? []).map(s => s.id);
-            if (saleIds.length === 0) {
-                setSales([]);
-                setReceivables([]);
-                setLoadError(null);
-                return;
-            }
-
-            // Itens e parcelas de todas as vendas, uma consulta para cada
-            const [itemsRes, recvRes] = await Promise.all([
-                supabase.from("vora_sale_items").select("sale_id, name, quantity, unit_price").in("sale_id", saleIds),
-                supabase.from("vora_receivables").select("*").in("sale_id", saleIds).order("due_date", { ascending: true }),
-            ]);
-            if (itemsRes.error) throw itemsRes.error;
-            if (recvRes.error) throw recvRes.error;
-
-            setSales((salesData ?? []).map(sale => ({
-                id: sale.id,
-                sale_date: sale.sale_date,
-                total_amount: Number(sale.total_amount || 0),
-                payment_method: sale.payment_method || "",
-                paid: !!sale.paid,
-                items: (itemsRes.data ?? []).filter(i => i.sale_id === sale.id),
-            })));
-            setReceivables((recvRes.data ?? []).map((r, idx) => ({
-                id: r.id,
-                sale_id: r.sale_id!,
-                installment_number: idx + 1,
-                amount_due: Number(r.amount_due),
-                amount_paid: Number(r.amount_paid),
-                due_date: r.due_date,
-                status: r.status || "pending",
-            })));
-            setLoadError(null);
-        } catch (err) {
-            setLoadError(traduzErro(err));
-        } finally {
-            setIsLoading(false);
-        }
-    }, [clientId]);
-
+    // A anotação acompanha a cliente aberta e o que estiver gravado nela
     useEffect(() => {
-        load();
-    }, [load]);
+        setNotes(client?.notes ?? "");
+    }, [client?.id, client?.notes]);
 
-    const handleDelete = async () => {
-        if (!clientId) return;
-        setConfirmDeleteOpen(false);
-        try {
-            const { error } = await supabase.from("vora_clients").delete().eq("id", clientId);
-            if (error) throw error;
-            toast({ title: "Cliente excluída!" });
-            onClose();
-            onDeleted();
-        } catch (err) {
-            toast({ title: "A cliente não foi excluída", description: traduzErro(err), variant: "destructive" });
-        }
-    };
+    if (!client) return null;
+
+    const arquivada = !!client.archived_at;
+    const anotacaoMudou = notes.trim() !== (client.notes ?? "").trim();
 
     const handleSaveNotes = async () => {
-        if (!clientId) return;
-        setIsSavingNotes(true);
         try {
-            const { error } = await supabase
-                .from("vora_clients")
-                .update({ notes })
-                .eq("id", clientId);
-            if (error) throw error;
-            toast({ title: "Notas salvas!" });
+            await saveNotes({ id: client.id, notes });
+            toast({ title: "Anotação salva" });
         } catch (err) {
             toast({ title: "A anotação não foi salva", description: traduzErro(err), variant: "destructive" });
-        } finally {
-            setIsSavingNotes(false);
         }
     };
 
-    const stats = useMemo(() => {
-        const totalPurchased = sales.reduce((s, sale) => s + sale.total_amount, 0);
-        const totalPaid = receivables.reduce((s, r) => s + r.amount_paid, 0);
-        const totalPending = receivables.filter(r => r.status === "pending" || r.status === "overdue")
-            .reduce((s, r) => s + (r.amount_due - r.amount_paid), 0);
-        const totalOverdue = receivables.filter(r => r.status === "overdue")
-            .reduce((s, r) => s + (r.amount_due - r.amount_paid), 0);
-        const paidReceivables = receivables.filter(r => r.status === "paid").length;
-        const pendingReceivables = receivables.filter(r => r.status === "pending").length;
-        const overdueReceivables = receivables.filter(r => r.status === "overdue").length;
-
-        return { totalPurchased, totalPaid, totalPending, totalOverdue, paidReceivables, pendingReceivables, overdueReceivables };
-    }, [sales, receivables]);
+    const handleArchive = async (arquivar: boolean) => {
+        setConfirmArchiveOpen(false);
+        try {
+            await archiveClient({ id: client.id, arquivar });
+            toast({ title: arquivar ? "Cliente arquivada" : "Cliente reativada" });
+            if (arquivar) onClose();
+        } catch (err) {
+            toast({
+                title: arquivar ? "A cliente não foi arquivada" : "A cliente não foi reativada",
+                description: traduzErro(err),
+                variant: "destructive",
+            });
+        }
+    };
 
     return (
-        <Dialog open={!!clientId} onOpenChange={(v) => !v && onClose()}>
+        <Dialog open onOpenChange={(v) => !v && onClose()}>
             <DialogContent className="sm:max-w-3xl max-h-[92vh] p-0 gap-0 overflow-hidden">
-                {isLoading ? (
-                    <div className="flex items-center justify-center h-64">
-                        <DialogTitle className="sr-only">Carregando cliente</DialogTitle>
-                        <Loader2 className="w-8 h-8 animate-spin text-primary" />
+                <DialogHeader className="p-6 pb-0 text-left">
+                    <div className="flex items-start justify-between gap-3 pr-8">
+                        <div className="min-w-0">
+                            <DialogTitle className="text-xl font-semibold tracking-tight truncate">{client.name}</DialogTitle>
+                            <DialogDescription className="sr-only">Dados, anotações, compras e parcelas da cliente.</DialogDescription>
+                            {arquivada && (
+                                <Badge variant="outline" className="mt-1.5 gap-1 text-muted-foreground">
+                                    <Archive className="w-3 h-3" /> Arquivada em {formatDateBR(client.archived_at)}
+                                </Badge>
+                            )}
+                        </div>
+                        <Button
+                            variant="outline"
+                            size="sm"
+                            className="shrink-0 gap-1.5 active:scale-95 transition-transform"
+                            onClick={() => setEditOpen(true)}
+                        >
+                            <Pencil className="w-3.5 h-3.5" /> Editar
+                        </Button>
                     </div>
-                ) : loadError ? (
-                    <div className="p-6">
-                        <DialogHeader className="sr-only">
-                            <DialogTitle>Cliente</DialogTitle>
-                        </DialogHeader>
-                        <LoadError what="os dados da cliente" message={loadError} onRetry={load} />
+                    <div className="flex flex-wrap gap-x-4 gap-y-1 mt-2 text-sm text-muted-foreground">
+                        {client.phone && <span className="flex items-center gap-1.5"><Phone className="w-3.5 h-3.5" />{client.phone}</span>}
+                        {client.email && <span className="flex items-center gap-1.5"><Mail className="w-3.5 h-3.5" />{client.email}</span>}
+                        {client.address && <span className="flex items-center gap-1.5"><MapPin className="w-3.5 h-3.5" />{client.address}</span>}
+                        {client.birth_date && <span className="flex items-center gap-1.5"><Cake className="w-3.5 h-3.5" />Aniversário {formatDateBR(client.birth_date).slice(0, 5)}</span>}
+                        {client.created_at && <span className="flex items-center gap-1.5"><Calendar className="w-3.5 h-3.5" />Cliente desde {formatDateBR(client.created_at)}</span>}
                     </div>
-                ) : client ? (
-                    <>
-                        {/* HEADER */}
-                        <DialogHeader className="p-6 pb-0">
-                            <div className="flex items-start gap-4">
-                                <div className="w-12 h-12 rounded-xl bg-primary/10 flex items-center justify-center text-primary shrink-0">
-                                    <User className="w-5 h-5" />
-                                </div>
-                                <div className="flex-1 min-w-0">
-                                    <DialogTitle className="text-lg font-black uppercase tracking-tight">{client.name}</DialogTitle>
-                                    <div className="flex flex-wrap gap-x-4 gap-y-1 mt-1.5 text-xs text-muted-foreground">
-                                        {client.phone && <span className="flex items-center gap-1"><Phone className="w-3 h-3" />{client.phone}</span>}
-                                        {client.email && <span className="flex items-center gap-1"><Mail className="w-3 h-3" />{client.email}</span>}
-                                        {client.address && <span className="flex items-center gap-1"><MapPin className="w-3 h-3" />{client.address}</span>}
-                                        {client.created_at && <span className="flex items-center gap-1"><Calendar className="w-3 h-3" />Desde {formatDateBR(client.created_at)}</span>}
-                                    </div>
-                                </div>
+                </DialogHeader>
+
+                <div className="px-6 py-4 grid grid-cols-2 sm:grid-cols-4 gap-2">
+                    <Numero rotulo="Já comprou" valor={formatBRL(client.total_purchased)} />
+                    <Numero rotulo="Deve" valor={client.open_balance > 0 ? formatBRL(client.open_balance) : "Está em dia"} />
+                    <Numero rotulo="Atrasado" valor={formatBRL(client.overdue_balance)} alerta={client.overdue_balance > 0} />
+                    <Numero rotulo="Última compra" valor={client.last_sale_at ? formatDateBR(client.last_sale_at) : "Nenhuma"} />
+                </div>
+
+                <Separator />
+
+                <ScrollArea className="flex-1 max-h-[52vh]">
+                    <div className="p-6 space-y-6">
+                        <section>
+                            <div className="flex items-center justify-between mb-2">
+                                <h3 className="text-sm font-semibold flex items-center gap-2">
+                                    <StickyNote className="w-4 h-4 text-muted-foreground" /> Anotações
+                                </h3>
                                 <Button
                                     variant="ghost"
-                                    size="icon"
-                                    className="h-8 w-8 text-destructive shrink-0 mr-6 active:scale-90 transition-transform"
-                                    title="Excluir cliente"
-                                    onClick={() => setConfirmDeleteOpen(true)}
+                                    size="sm"
+                                    className="h-8 gap-1.5 active:scale-95 transition-transform"
+                                    onClick={handleSaveNotes}
+                                    disabled={isSavingNotes || !anotacaoMudou || notes.length > 2000}
                                 >
-                                    <Trash2 className="w-4 h-4" />
+                                    {isSavingNotes ? <Loader2 className="w-3.5 h-3.5 animate-spin" /> : <Save className="w-3.5 h-3.5" />}
+                                    Salvar
                                 </Button>
                             </div>
-                        </DialogHeader>
-
-                        {/* KPIs */}
-                        <div className="px-6 py-4 grid grid-cols-2 sm:grid-cols-4 gap-2">
-                            <MiniKPI label="Total Comprado" value={formatBRL(stats.totalPurchased)} />
-                            <MiniKPI label="Total Pago" value={formatBRL(stats.totalPaid)} color="text-emerald-500" />
-                            <MiniKPI label="Pendente" value={formatBRL(stats.totalPending)} color="text-yellow-500" />
-                            <MiniKPI label="Vencido" value={formatBRL(stats.totalOverdue)} color="text-red-500" />
-                        </div>
+                            <Textarea
+                                aria-label="Anotações da cliente"
+                                placeholder="Preferências, recados, o que ela gosta"
+                                className="min-h-[80px] text-sm resize-none"
+                                value={notes}
+                                onChange={(e) => setNotes(e.target.value)}
+                            />
+                            {notes.length > 2000 && (
+                                <p role="alert" className="mt-1 text-xs text-destructive">Anotação longa demais: o limite é 2.000 letras.</p>
+                            )}
+                        </section>
 
                         <Separator />
 
-                        {/* SCROLLABLE CONTENT */}
-                        <ScrollArea className="flex-1 max-h-[55vh]">
-                            <div className="p-6 space-y-6">
-
-                                {/* NOTES */}
+                        {isLoading ? (
+                            <div className="flex items-center justify-center py-10">
+                                <Loader2 className="w-6 h-6 animate-spin text-primary" />
+                            </div>
+                        ) : historyError ? (
+                            <LoadError what="as compras e parcelas" message={historyError} onRetry={() => refetch()} />
+                        ) : (
+                            <>
                                 <section>
-                                    <div className="flex items-center justify-between mb-2">
-                                        <h3 className="text-xs font-black uppercase tracking-widest text-muted-foreground flex items-center gap-2">
-                                            <StickyNote className="w-3.5 h-3.5" /> Notas do Cliente
-                                        </h3>
-                                        <Button
-                                            variant="ghost"
-                                            size="sm"
-                                            className="h-7 text-xs gap-1.5"
-                                            onClick={handleSaveNotes}
-                                            disabled={isSavingNotes}
-                                        >
-                                            {isSavingNotes ? <Loader2 className="w-3 h-3 animate-spin" /> : <Save className="w-3 h-3" />}
-                                            Salvar
-                                        </Button>
-                                    </div>
-                                    <Textarea
-                                        placeholder="Adicione observações, preferências, informações úteis sobre o cliente..."
-                                        className="min-h-[80px] text-sm resize-none bg-muted/30 border-border/50 rounded-xl"
-                                        value={notes}
-                                        onChange={(e) => setNotes(e.target.value)}
-                                    />
-                                </section>
-
-                                <Separator />
-
-                                {/* SALES */}
-                                <section>
-                                    <h3 className="text-xs font-black uppercase tracking-widest text-muted-foreground mb-3 flex items-center gap-2">
-                                        <ShoppingCart className="w-3.5 h-3.5" /> Vendas ({sales.length})
+                                    <h3 className="text-sm font-semibold mb-3 flex items-center gap-2">
+                                        <ShoppingCart className="w-4 h-4 text-muted-foreground" /> Compras ({sales.length})
                                     </h3>
                                     {sales.length === 0 ? (
-                                        <p className="text-sm text-muted-foreground py-4">Nenhuma venda registrada.</p>
+                                        <p className="text-sm text-muted-foreground">Ela ainda não comprou nada.</p>
                                     ) : (
                                         <div className="space-y-2">
-                                            {sales.map((sale) => (
-                                                <div key={sale.id} className="border rounded-xl p-3 space-y-2 hover:border-primary/30 transition-colors">
-                                                    <div className="flex items-center justify-between">
-                                                        <div className="flex items-center gap-2">
-                                                            <Calendar className="w-3 h-3 text-muted-foreground" />
-                                                            <span className="text-xs font-medium">{formatDateBR(sale.sale_date)}</span>
-                                                            <Badge variant="outline" className="text-[10px] h-5 px-1.5">
-                                                                {PAYMENT_LABELS[sale.payment_method] ?? sale.payment_method}
-                                                            </Badge>
-                                                            {sale.paid && (
-                                                                <Badge className="text-[10px] h-5 px-1.5 bg-emerald-500/10 text-emerald-500 border-emerald-500/30">
-                                                                    Pago
+                                            {sales.map((sale) => {
+                                                const cancelada = sale.status === "cancelled";
+                                                return (
+                                                    <div key={sale.id} className="border rounded-xl p-3 space-y-2">
+                                                        <div className="flex items-center justify-between gap-2">
+                                                            <div className="flex flex-wrap items-center gap-2">
+                                                                <span className="text-sm font-medium">{formatDateBR(sale.sale_day)}</span>
+                                                                <Badge variant="outline" className="text-xs">
+                                                                    {PAYMENT_LABELS[sale.payment_method] ?? sale.payment_method}
                                                                 </Badge>
-                                                            )}
+                                                                {cancelada && <Badge variant="secondary" className="text-xs">Cancelada</Badge>}
+                                                            </div>
+                                                            <span className={`text-sm font-semibold tabular-nums ${cancelada ? "line-through text-muted-foreground" : ""}`}>
+                                                                {formatBRL(sale.total_amount)}
+                                                            </span>
                                                         </div>
-                                                        <span className="text-sm font-black text-emerald-500">{formatBRL(sale.total_amount)}</span>
+                                                        {sale.items.length > 0 && (
+                                                            <div className="space-y-0.5">
+                                                                {sale.items.map((item, idx) => (
+                                                                    <div key={idx} className="flex justify-between text-xs text-muted-foreground">
+                                                                        <span>{item.quantity}× {item.name}</span>
+                                                                        <span className="tabular-nums">{formatBRL(item.quantity * item.unit_price)}</span>
+                                                                    </div>
+                                                                ))}
+                                                            </div>
+                                                        )}
+                                                        {sale.notes && (
+                                                            <p className="text-xs text-muted-foreground border-t pt-2">Observação: {sale.notes}</p>
+                                                        )}
                                                     </div>
-                                                    {sale.items.length > 0 && (
-                                                        <div className="space-y-0.5 pl-5">
-                                                            {sale.items.map((item, idx) => (
-                                                                <div key={idx} className="flex justify-between text-[11px] text-muted-foreground">
-                                                                    <span>{item.quantity}× {item.name}</span>
-                                                                    <span>{formatBRL(item.quantity * item.unit_price)}</span>
-                                                                </div>
-                                                            ))}
-                                                        </div>
-                                                    )}
-                                                </div>
-                                            ))}
+                                                );
+                                            })}
                                         </div>
                                     )}
                                 </section>
 
-                                {/* RECEIVABLES */}
                                 {receivables.length > 0 && (
                                     <>
                                         <Separator />
                                         <section>
-                                            <h3 className="text-xs font-black uppercase tracking-widest text-muted-foreground mb-3 flex items-center gap-2">
-                                                <CircleDollarSign className="w-3.5 h-3.5" /> Parcelas ({receivables.length})
+                                            <h3 className="text-sm font-semibold mb-3 flex items-center gap-2">
+                                                <CircleDollarSign className="w-4 h-4 text-muted-foreground" /> Parcelas ({receivables.length})
                                             </h3>
                                             <div className="space-y-1.5">
                                                 {receivables.map((recv) => {
-                                                    const cfg = STATUS_CONFIG[recv.status] ?? STATUS_CONFIG.pending;
-                                                    const Icon = cfg.icon;
-                                                    const remaining = recv.amount_due - recv.amount_paid;
+                                                    const situacao = situacaoDaParcela(recv);
+                                                    const Icone = situacao.icone;
+                                                    const aberta = recv.status === "pending";
                                                     return (
-                                                        <div key={recv.id} className="flex items-center justify-between border rounded-lg px-3 py-2">
-                                                            <div className="flex items-center gap-2.5 min-w-0">
-                                                                <Icon className={`w-3.5 h-3.5 shrink-0 ${cfg.color.split(" ")[0]}`} />
-                                                                <div>
-                                                                    <p className="text-xs font-medium">Parcela {recv.installment_number}</p>
-                                                                    <p className="text-[10px] text-muted-foreground">Vence: {formatDateBR(recv.due_date)}</p>
-                                                                </div>
+                                                        <div key={recv.id} className="flex items-center justify-between gap-3 border rounded-lg px-3 py-2">
+                                                            <div className="min-w-0">
+                                                                <p className="text-sm font-medium">
+                                                                    {recv.installment_number ? `Parcela ${recv.installment_number}` : "Cobrança avulsa"}
+                                                                    {recv.sale_display_id ? `, venda ${recv.sale_display_id}` : ""}
+                                                                </p>
+                                                                <p className="text-xs text-muted-foreground">
+                                                                    {prazoDaParcela(recv)}
+                                                                    {recv.deferral_count > 0 && `, adiada ${recv.deferral_count} ${recv.deferral_count === 1 ? "vez" : "vezes"}`}
+                                                                </p>
                                                             </div>
-                                                            <div className="text-right shrink-0">
-                                                                <p className="text-xs font-bold">{formatBRL(recv.amount_due)}</p>
-                                                                {recv.status === "paid" ? (
-                                                                    <span className="text-[9px] text-emerald-500 font-bold">Pago ✓</span>
-                                                                ) : (
-                                                                    <p className="text-[10px] text-muted-foreground">Resta: {formatBRL(remaining)}</p>
+                                                            <div className="text-right shrink-0 space-y-1">
+                                                                <p className="text-sm font-semibold tabular-nums">{formatBRL(recv.amount_due)}</p>
+                                                                {aberta && recv.balance < recv.amount_due && (
+                                                                    <p className="text-xs text-muted-foreground tabular-nums">Falta {formatBRL(recv.balance)}</p>
                                                                 )}
+                                                                <span className={`inline-flex h-6 items-center gap-1 rounded-full px-2.5 text-xs font-medium ${situacao.classe}`}>
+                                                                    {Icone && <Icone className="w-3.5 h-3.5" />}
+                                                                    {situacao.texto}
+                                                                </span>
                                                             </div>
                                                         </div>
                                                     );
                                                 })}
                                             </div>
-
-                                            {/* Summary */}
-                                            <div className="mt-3 border rounded-xl p-3 bg-muted/30 space-y-1.5">
-                                                <div className="flex justify-between text-xs">
-                                                    <span className="text-muted-foreground">Pagas</span>
-                                                    <span className="font-bold text-emerald-500">{stats.paidReceivables}</span>
-                                                </div>
-                                                <div className="flex justify-between text-xs">
-                                                    <span className="text-muted-foreground">Pendentes</span>
-                                                    <span className="font-bold text-yellow-500">{stats.pendingReceivables}</span>
-                                                </div>
-                                                <div className="flex justify-between text-xs">
-                                                    <span className="text-muted-foreground">Vencidas</span>
-                                                    <span className="font-bold text-red-500">{stats.overdueReceivables}</span>
-                                                </div>
-                                                <Separator />
-                                                <div className="flex justify-between text-sm">
-                                                    <span className="font-bold">Total a receber</span>
-                                                    <span className="font-black text-primary">{formatBRL(stats.totalPending)}</span>
-                                                </div>
-                                            </div>
                                         </section>
                                     </>
                                 )}
-                            </div>
-                        </ScrollArea>
-                    </>
-                ) : (
-                    <div className="p-6 text-center text-muted-foreground">Cliente não encontrado.</div>
-                )}
+                            </>
+                        )}
+
+                        <Separator />
+
+                        {arquivada ? (
+                            <Button
+                                variant="ghost"
+                                className="gap-2 text-primary active:scale-95 transition-transform"
+                                onClick={() => handleArchive(false)}
+                                disabled={isArchiving}
+                            >
+                                {isArchiving ? <Loader2 className="w-4 h-4 animate-spin" /> : <ArchiveRestore className="w-4 h-4" />}
+                                Reativar cliente
+                            </Button>
+                        ) : (
+                            <Button
+                                variant="ghost"
+                                className="gap-2 text-destructive hover:text-destructive active:scale-95 transition-transform"
+                                onClick={() => setConfirmArchiveOpen(true)}
+                                disabled={isArchiving}
+                            >
+                                {isArchiving ? <Loader2 className="w-4 h-4 animate-spin" /> : <Archive className="w-4 h-4" />}
+                                Arquivar cliente
+                            </Button>
+                        )}
+                    </div>
+                </ScrollArea>
             </DialogContent>
 
+            <ClientFormDialog
+                open={editOpen}
+                onClose={() => setEditOpen(false)}
+                client={client}
+                onUseExisting={(outra) => onOpenOther(outra.id)}
+                useExistingLabel="Abrir o cadastro dela"
+                offerArchived
+            />
+
             <ConfirmDeleteDialog
-                open={confirmDeleteOpen}
-                title={`Excluir ${client?.name ?? "esta cliente"}?`}
-                description={sales.length > 0
-                    ? `Ela tem ${sales.length} venda(s) no histórico, que são apagadas junto com as parcelas. Não dá para desfazer.`
-                    : "O cadastro some da sua lista de clientes. Não dá para desfazer."}
-                confirmLabel="Excluir cliente"
-                onCancel={() => setConfirmDeleteOpen(false)}
-                onConfirm={handleDelete}
+                open={confirmArchiveOpen}
+                title={`Arquivar ${client.name}?`}
+                description={client.open_balance > 0
+                    ? `Ela ainda deve ${formatBRL(client.open_balance)}. As parcelas continuam em Cobranças. Ela some da lista e da busca da venda, e você pode reativar quando quiser.`
+                    : "Ela some da lista e da busca da venda. As compras dela continuam no histórico, e você pode reativar quando quiser."}
+                confirmLabel="Arquivar cliente"
+                onCancel={() => setConfirmArchiveOpen(false)}
+                onConfirm={() => handleArchive(true)}
             />
         </Dialog>
     );
 }
 
-function MiniKPI({ label, value, color }: { label: string; value: string; color?: string }) {
+function Numero({ rotulo, valor, alerta }: { rotulo: string; valor: string; alerta?: boolean }) {
     return (
-        <div className="border rounded-lg p-2.5 text-center">
-            <p className="text-[9px] font-bold uppercase text-muted-foreground leading-tight">{label}</p>
-            <p className={`text-base font-black mt-0.5 ${color ?? "text-foreground"}`}>{value}</p>
+        <div className="border rounded-lg p-2.5">
+            <p className="text-xs text-muted-foreground">{rotulo}</p>
+            <p className={`text-base font-semibold tabular-nums mt-0.5 flex items-center gap-1 ${alerta ? "text-destructive" : "text-foreground"}`}>
+                {alerta && <AlertCircle className="w-4 h-4" />}
+                {valor}
+            </p>
         </div>
     );
 }

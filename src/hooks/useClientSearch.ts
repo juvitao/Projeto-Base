@@ -27,16 +27,18 @@ export function useClientSearch() {
         }
         setIsSearching(true);
         try {
-            // Busca por nome e telefone em filtros separados (mais seguro que .or() com interpolação)
+            // Só clientes ativas (arquivada não entra em venda nova). Nome e telefone em filtros separados (mais seguro que .or() com interpolação)
             const [nameRes, phoneRes] = await Promise.all([
                 supabase
                     .from("vora_clients")
                     .select("*")
+                    .is("archived_at", null)
                     .ilike("name", `%${sanitized}%`)
                     .limit(10),
                 supabase
                     .from("vora_clients")
                     .select("*")
+                    .is("archived_at", null)
                     .ilike("phone", `%${sanitized}%`)
                     .limit(10),
             ]);
