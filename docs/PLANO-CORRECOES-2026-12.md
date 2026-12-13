@@ -437,7 +437,7 @@ Proposto, na ordem do dia dela:
 | 3 | Clientes | `/clients` | cadastro, saldo de cada uma, histórico, anotações |
 | 4 | Cobranças | `/receivables` | fiado: atrasados, a vencer, receber, adiar, cobrar no WhatsApp. Sai de dentro do Financeiro, porque é o que ela mais abre |
 | 5 | Estoque | `/stock` | produtos, entrada de mercadoria, acabando, vencendo |
-| 6 | Caixa | `/financial` | caixa do dia, entradas e saídas do negócio |
+| 6 | Loja | `/financial` | dinheiro da loja: vendido, recebido, a receber, gastos, lucro e caixa do dia |
 | 7 | Minhas contas | `/personal` | contas pessoais, separadas do negócio (com um divisor visual no menu) |
 | 8 | Anotações | `/notes` | notas e afazeres |
 | 9 | Configurações | `/settings` | perfil, meta, comissão padrão, texto da cobrança |
@@ -551,6 +551,8 @@ Aqui o sistema está pronto para receber as planilhas de clientes.
 | G3 | Configurações em `vora_profiles` (2.10) | salvar num navegador, abrir em outro |
 
 ### Bloco H: página inicial e acabamento (Banco: `vora_dashboard_resumo`)
+
+**OBRIGATÓRIO: o visual segue `docs/DESIGN-VORA.md`, que substitui qualquer direção visual anterior deste plano e do pedido. Em caso de conflito, DESIGN-VORA.md vence.**
 
 | Etapa | O que | Verificação |
 |---|---|---|

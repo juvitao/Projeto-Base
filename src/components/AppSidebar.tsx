@@ -16,7 +16,7 @@ interface Props {
 /** Menu lateral do computador: 240 px fixos, sempre aberto e sempre com nome. */
 export function AppSidebar({ onNewSale, atrasadas }: Props) {
     const { pathname } = useLocation();
-    const { profile, user, signOut } = useAuth();
+    const { signOut } = useAuth();
 
     const item = ({ title, url, icon: Icone }: ItemDeMenu, contador = 0) => {
         const ativo = rotaAtiva(url, pathname);
@@ -59,9 +59,6 @@ export function AppSidebar({ onNewSale, atrasadas }: Props) {
             <div className="space-y-1 border-t border-sidebar-border p-3 text-sm">
                 {item(ITEM_CONFIGURACOES)}
                 <div className="px-3">
-                    <p className="truncate py-2 text-sm text-muted-foreground" title={user?.email ?? undefined}>
-                        {profile?.business_name || user?.email}
-                    </p>
                     <ThemeSwitch id="modo-escuro-menu" />
                 </div>
                 <button
