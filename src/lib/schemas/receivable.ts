@@ -1,13 +1,15 @@
 import { z } from "zod";
 import { dataPura, valorNaoNegativo, valorPositivo } from "./common";
+import { formaDeReceber } from "./sale";
 
-/** Fiado avulso (sem venda), criado ou editado na aba de recebíveis. */
+const cliente = z.string({ required_error: "Escolha a cliente.", invalid_type_error: "Escolha a cliente." }).uuid("Escolha a cliente.");
+
+/** Fiado avulso (sem venda). Nasce em aberto; receber, adiar e cancelar passam pelas RPCs. */
 export const receivableSchema = z.object({
-    client_name: z.string().trim().min(2, "Informe o nome da cliente.").max(120, "Nome longo demais."),
+    client_id: cliente,
     products: z.string().trim().max(500, "Texto longo demais.").nullable(),
     amount_due: valorPositivo("o valor devido"),
     due_date: dataPura("Informe o vencimento."),
-    status: z.enum(["pending", "paid", "overdue"]),
     notes: z.string().trim().max(1000, "Observação longa demais.").nullable(),
 });
 
@@ -16,7 +18,7 @@ export type ReceivableFormData = z.infer<typeof receivableSchema>;
 /** Dívida antiga, de antes do sistema, que vira parcelas. */
 export const legacyDebtSchema = z
     .object({
-        client_name: z.string().trim().min(2, "Informe o nome da cliente.").max(120, "Nome longo demais."),
+        client_id: cliente,
         products: z.string().trim().max(500, "Texto longo demais.").nullable(),
         total_debt: valorPositivo("o valor total da dívida"),
         already_paid: valorNaoNegativo("o valor já pago"),
@@ -34,3 +36,25 @@ export const legacyDebtSchema = z
     });
 
 export type LegacyDebtFormData = z.infer<typeof legacyDebtSchema>;
+
+/** Recebimento de uma parcela: pode ser menor que o saldo (parcial), nunca maior. */
+export const receivePaymentSchema = (saldo: number, hoje: string) =>
+    z.object({
+        amount: valorPositivo("o valor recebido").max(saldo, "O valor não pode passar do que falta nesta parcela."),
+        payment_method: formaDeReceber,
+        paid_on: dataPura("Informe o dia em que recebeu.").refine((dia) => dia <= hoje, "O dia do recebimento não pode estar no futuro."),
+    });
+
+export type ReceivePaymentData = z.infer<ReturnType<typeof receivePaymentSchema>>;
+
+/** Adiamento: de 1 a 365 dias e o que foi combinado com a cliente. */
+export const postponeSchema = z.object({
+    days: z
+        .number({ invalid_type_error: "Escolha para quando fica." })
+        .int("Escolha para quando fica.")
+        .min(1, "A nova data precisa ser depois de hoje e do vencimento atual.")
+        .max(365, "Dá para adiar no máximo 365 dias."),
+    reason: z.string().trim().min(3, "Escreva o que vocês combinaram.").max(200, "Texto longo demais: o limite é 200 letras."),
+});
+
+export type PostponeData = z.infer<typeof postponeSchema>;

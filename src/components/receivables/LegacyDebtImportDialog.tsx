@@ -11,8 +11,9 @@ import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
 import { Textarea } from "@/components/ui/textarea";
 import { Loader2, History, CheckCircle2, Calendar, DollarSign } from "lucide-react";
-import { supabase } from "@/integrations/supabase/client";
-import { useAuth } from "@/contexts/AuthContext";
+import { ClientPicker } from "@/components/shared/ClientPicker";
+import { useReceivableActions } from "@/hooks/useReceivables";
+import type { Client } from "@/hooks/useClients";
 import { useToast } from "@/hooks/use-toast";
 import { formatBRL } from "@/lib/financial-utils";
 import { MoneyInput } from "@/components/shared/MoneyInput";
@@ -24,23 +25,22 @@ import { primeiraMensagem } from "@/lib/schemas/common";
 interface Props {
     open: boolean;
     onClose: () => void;
-    onImported: () => void;
 }
 
 interface GeneratedInstallment {
     amount: number;
     dueDate: string;
-    status: "pending" | "overdue";
+    vencida: boolean;
 }
 
-export function LegacyDebtImportDialog({ open, onClose, onImported }: Props) {
-    const { user } = useAuth();
+export function LegacyDebtImportDialog({ open, onClose }: Props) {
+    const { createLooseReceivables } = useReceivableActions();
     const { toast } = useToast();
     const [isImporting, setIsImporting] = useState(false);
     const [result, setResult] = useState<number | null>(null);
 
     // Form
-    const [clientName, setClientName] = useState("");
+    const [client, setClient] = useState<Client | null>(null);
     const [products, setProducts] = useState("");
     const [totalDebt, setTotalDebt] = useState<number | null>(null);
     const [alreadyPaid, setAlreadyPaid] = useState<number | null>(null);
@@ -52,7 +52,7 @@ export function LegacyDebtImportDialog({ open, onClose, onImported }: Props) {
     // Reset on open
     useEffect(() => {
         if (open) {
-            setClientName("");
+            setClient(null);
             setProducts("");
             setTotalDebt(null);
             setAlreadyPaid(null);
@@ -85,7 +85,7 @@ export function LegacyDebtImportDialog({ open, onClose, onImported }: Props) {
             installments.push({
                 amount: Math.round(amount * 100) / 100,
                 dueDate: dateStr,
-                status: dateStr < today ? "overdue" : "pending",
+                vencida: dateStr < today,
             });
         }
 
@@ -93,12 +93,12 @@ export function LegacyDebtImportDialog({ open, onClose, onImported }: Props) {
     }, [totalDebt, alreadyPaid, numInstallments, nextDueDate]);
 
     const remaining = Math.max(0, (totalDebt ?? 0) - (alreadyPaid ?? 0));
-    const canSubmit = clientName.trim().length >= 2 && remaining > 0 && preview.length > 0 && user;
+    const canSubmit = !!client && remaining > 0 && preview.length > 0;
 
     const handleImport = async () => {
-        if (!canSubmit || !user) return;
+        if (!canSubmit || !client) return;
         const parsed = legacyDebtSchema.safeParse({
-            client_name: clientName,
+            client_id: client.id,
             products: products || null,
             total_debt: totalDebt ?? undefined,
             already_paid: alreadyPaid ?? 0,
@@ -113,23 +113,19 @@ export function LegacyDebtImportDialog({ open, onClose, onImported }: Props) {
         setFormError(null);
         setIsImporting(true);
         try {
-            const rows = preview.map(inst => ({
-                user_id: user.id,
-                client_name: parsed.data.client_name,
+            // Cada parcela nasce em aberto e ligada à cliente; o atraso é calculado pelo banco a partir do vencimento.
+            const rows = preview.map((inst) => ({
+                client_id: client.id,
+                client_name: client.name,
                 products: parsed.data.products,
                 amount_due: inst.amount,
-                amount_paid: 0,
                 due_date: inst.dueDate,
-                status: inst.status,
                 notes: parsed.data.notes ? `[Migração] ${parsed.data.notes}` : "[Migração] Dívida antiga importada",
             }));
-
-            const { error } = await supabase.from("vora_receivables").insert(rows);
-            if (error) throw error;
+            await createLooseReceivables(rows);
 
             setResult(rows.length);
-            toast({ title: `${rows.length} parcelas importadas para ${clientName}!` });
-            onImported();
+            toast({ title: `${rows.length} parcelas importadas para ${client.name}` });
         } catch (err) {
             toast({ title: "A dívida não foi importada", description: traduzErro(err), variant: "destructive" });
         } finally {
@@ -156,7 +152,7 @@ export function LegacyDebtImportDialog({ open, onClose, onImported }: Props) {
                         <CheckCircle2 className="w-12 h-12 text-emerald-500 mx-auto" />
                         <p className="text-lg font-bold">{result} parcelas importadas!</p>
                         <p className="text-sm text-muted-foreground">
-                            Cliente: {clientName} • Saldo: {formatBRL(remaining)}
+                            Cliente: {client?.name}. Saldo: {formatBRL(remaining)}
                         </p>
                         <Button onClick={handleClose} className="mt-4">Fechar</Button>
                     </div>
@@ -167,24 +163,14 @@ export function LegacyDebtImportDialog({ open, onClose, onImported }: Props) {
                                 Registre uma venda antiga que ainda está sendo paga parcelado. O sistema gera as parcelas automaticamente.
                             </p>
 
-                            {/* Client + Products */}
-                            <div className="grid sm:grid-cols-2 gap-3">
-                                <div className="space-y-1.5">
-                                    <Label className="text-xs font-bold uppercase">Cliente *</Label>
-                                    <Input
-                                        placeholder="Nome do cliente"
-                                        value={clientName}
-                                        onChange={e => setClientName(e.target.value)}
-                                    />
-                                </div>
-                                <div className="space-y-1.5">
-                                    <Label className="text-xs font-bold uppercase">Produtos</Label>
-                                    <Input
-                                        placeholder="Ex: Kit Natura, Hidratante..."
-                                        value={products}
-                                        onChange={e => setProducts(e.target.value)}
-                                    />
-                                </div>
+                            <ClientPicker value={client} onChange={setClient} useExistingLabel="Usar esta cliente" />
+                            <div className="space-y-1.5">
+                                <Label className="text-xs font-bold uppercase">Produtos</Label>
+                                <Input
+                                    placeholder="Ex: Kit Natura, Hidratante..."
+                                    value={products}
+                                    onChange={e => setProducts(e.target.value)}
+                                />
                             </div>
 
                             {/* Values */}
@@ -254,7 +240,7 @@ export function LegacyDebtImportDialog({ open, onClose, onImported }: Props) {
                                                 <div className="flex items-center gap-2">
                                                     <span className="font-mono text-muted-foreground w-5">{i + 1}.</span>
                                                     <span>{formatDateBR(inst.dueDate)}</span>
-                                                    {inst.status === "overdue" && (
+                                                    {inst.vencida && (
                                                         <span className="text-[10px] font-bold text-red-500 bg-red-500/10 px-2 py-0.5 rounded-full">
                                                             VENCIDA
                                                         </span>

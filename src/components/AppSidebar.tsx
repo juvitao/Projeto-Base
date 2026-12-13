@@ -45,6 +45,7 @@ import {
   Users,
   Package,
   CircleDollarSign,
+  HandCoins,
   ShoppingCart,
   Settings,
   ShieldCheck,
@@ -97,12 +98,13 @@ interface MenuItem {
 }
 
 const mainMenuItems: MenuItem[] = [
-  { title: "DASHBOARD", url: "/", icon: LayoutDashboard },
-  { title: "CLIENTES", url: "/clients", icon: Users },
-  { title: "ESTOQUE", url: "/stock", icon: Package },
-  { title: "FINANCEIRO", url: "/financial", icon: CircleDollarSign },
-  { title: "VENDAS", url: "/sales", icon: ShoppingCart },
-  { title: "CONFIGURAÇÕES", url: "/settings", icon: Settings },
+  { title: "Início", url: "/", icon: LayoutDashboard },
+  { title: "Vendas", url: "/sales", icon: ShoppingCart },
+  { title: "Clientes", url: "/clients", icon: Users },
+  { title: "Cobranças", url: "/receivables", icon: HandCoins },
+  { title: "Estoque", url: "/stock", icon: Package },
+  { title: "Loja", url: "/financial", icon: CircleDollarSign },
+  { title: "Configurações", url: "/settings", icon: Settings },
 ];
 
 export function AppSidebar() {
@@ -264,7 +266,7 @@ export function AppSidebar() {
                   <div className="absolute left-0 top-0 bottom-0 w-[4px] bg-primary shadow-[0_0_10px_rgba(0,94,84,0.5)]" />
                 )}
                 {renderIcon(item.icon, isActive ? "text-primary" : "")}
-                <span className="flex-1 text-left text-[10px] tracking-[0.15em] uppercase">{itemTitle}</span>
+                <span className="flex-1 text-left text-sm">{itemTitle}</span>
               </NavLink>
             )}
           </SidebarMenuButton>

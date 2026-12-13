@@ -85,11 +85,11 @@ export function useDashboardData(): DashboardData {
         setIsLoading(true);
         try {
             const [salesRes, clientsRes, inventoryRes, entriesRes, receivablesRes] = await Promise.all([
-                supabase.from("vora_sales").select("*, vora_clients(name, phone)").eq("user_id", user.id).order("sale_date", { ascending: false }),
+                supabase.from("vora_sales").select("*, vora_clients(name, phone)").eq("user_id", user.id).eq("status", "active").order("sale_date", { ascending: false }),
                 supabase.from("vora_clients").select("*").eq("user_id", user.id),
                 supabase.from("vora_inventory").select("quantity, sale_price, cost_price").eq("user_id", user.id),
                 supabase.from("vora_financial_entries").select("*").eq("user_id", user.id),
-                supabase.from("vora_receivables").select("*").eq("user_id", user.id),
+                supabase.from("vora_receivables_view").select("status, is_overdue, balance"),
             ]);
             const falha = [salesRes, clientsRes, inventoryRes, entriesRes, receivablesRes].find(r => r.error);
             if (falha?.error) throw falha.error;
@@ -164,10 +164,11 @@ export function useDashboardData(): DashboardData {
         const totalNetIncome = incomes.reduce((s, e) => s + Number(e.net_amount ?? e.amount), 0);
         const realProfit = totalNetIncome - totalExpenses;
 
-        const pendingRecv = rawReceivables.filter(r => r.status === "pending" || r.status === "overdue");
-        const overdueRecv = rawReceivables.filter(r => r.status === "overdue");
-        const pendingReceivables = pendingRecv.reduce((s, r) => s + (Number(r.amount_due) - Number(r.amount_paid)), 0);
-        const overdueReceivables = overdueRecv.reduce((s, r) => s + (Number(r.amount_due) - Number(r.amount_paid)), 0);
+        // O atraso vem calculado da view; o banco não grava mais status "overdue"
+        const pendingRecv = rawReceivables.filter(r => r.status === "pending");
+        const overdueRecv = pendingRecv.filter(r => r.is_overdue);
+        const pendingReceivables = pendingRecv.reduce((s, r) => s + Number(r.balance), 0);
+        const overdueReceivables = overdueRecv.reduce((s, r) => s + Number(r.balance), 0);
 
         // Daily chart (full current month: day 1 to today)
         const dailyData: DailyData[] = [];

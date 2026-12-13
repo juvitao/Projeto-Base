@@ -8,7 +8,7 @@ import {
     TableRow,
 } from "@/components/ui/table";
 import { Button } from "@/components/ui/button";
-import { Edit2, Trash2, Loader2 } from "lucide-react";
+import { Edit2, Lock, Trash2, Loader2 } from "lucide-react";
 import { ConfirmDeleteDialog } from "@/components/shared/ConfirmDeleteDialog";
 import { LoadError } from "@/components/shared/LoadError";
 import { formatDateBR } from "@/lib/dateUtils";
@@ -32,6 +32,15 @@ interface Props {
 }
 
 const PAGE_SIZE = 10;
+
+/** De onde veio o lançamento que o sistema gravou sozinho, e onde ele é desfeito. */
+const ORIGENS: Record<string, string> = {
+    venda: "Veio de uma venda. Para desfazer, cancele a venda em Vendas.",
+    entrada_fiado: "Entrada de uma venda no fiado. Para desfazer, cancele a venda em Vendas.",
+    recebimento: "Recebimento de parcela. Para desfazer, estorne na parcela, em Cobranças.",
+    reposicao: "Veio de uma entrada de estoque.",
+    estorno: "Devolução de uma venda cancelada.",
+};
 
 export function EntriesTable({ entries, isLoading, error, onRetry, type, onEdit, onDelete }: Props) {
     const [page, setPage] = useState(0);
@@ -103,14 +112,23 @@ export function EntriesTable({ entries, isLoading, error, onRetry, type, onEdit,
                                     </TableCell>
                                 )}
                                 <TableCell>
-                                    <div className="flex gap-1 justify-end">
-                                        <Button variant="ghost" size="icon" className="h-7 w-7 active:scale-90 transition-transform" title="Editar" onClick={() => onEdit(entry)}>
-                                            <Edit2 className="h-3.5 w-3.5" />
-                                        </Button>
-                                        <Button variant="ghost" size="icon" className="h-7 w-7 text-destructive active:scale-90 transition-transform" title="Excluir" onClick={() => setToDelete(entry)}>
-                                            <Trash2 className="h-3.5 w-3.5" />
-                                        </Button>
-                                    </div>
+                                    {entry.source === "manual" ? (
+                                        <div className="flex gap-1 justify-end">
+                                            <Button variant="ghost" size="icon" className="h-7 w-7 active:scale-90 transition-transform" title="Editar" onClick={() => onEdit(entry)}>
+                                                <Edit2 className="h-3.5 w-3.5" />
+                                            </Button>
+                                            <Button variant="ghost" size="icon" className="h-7 w-7 text-destructive active:scale-90 transition-transform" title="Excluir" onClick={() => setToDelete(entry)}>
+                                                <Trash2 className="h-3.5 w-3.5" />
+                                            </Button>
+                                        </div>
+                                    ) : (
+                                        <span
+                                            className="flex items-center justify-end gap-1 text-[11px] text-muted-foreground"
+                                            title={ORIGENS[entry.source] ?? "Lançado pelo sistema."}
+                                        >
+                                            <Lock className="h-3 w-3" /> Automático
+                                        </span>
+                                    )}
                                 </TableCell>
                             </TableRow>
                         ))}

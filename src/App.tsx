@@ -16,6 +16,7 @@ import Clients from "./pages/Clients";
 import Stock from "./pages/Stock";
 import EntradaPorFoto from "./pages/EntradaPorFoto";
 import Financial from "./pages/Financial";
+import Receivables from "./pages/Receivables";
 import Sales from "./pages/Sales";
 import SettingsPage from "./pages/Settings";
 import Login from "./pages/Login";
@@ -122,6 +123,17 @@ const App = () => (
                     <ProtectedRoute>
                       <DashboardLayout>
                         <Financial />
+                      </DashboardLayout>
+                    </ProtectedRoute>
+                  }
+                />
+
+                <Route
+                  path="/receivables"
+                  element={
+                    <ProtectedRoute>
+                      <DashboardLayout>
+                        <Receivables />
                       </DashboardLayout>
                     </ProtectedRoute>
                   }

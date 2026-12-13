@@ -68,3 +68,12 @@ export function formatDateBR(value: string | null | undefined): string {
     const [ano, mes, diaDoMes] = dia.split("-");
     return `${diaDoMes}/${mes}/${ano}`;
 }
+
+/** Quantos dias corridos vão de uma data pura até outra (negativo se a segunda vem antes). */
+export function diffDays(from: string, to: string): number {
+    const emDias = (day: string) => {
+        const [ano, mes, dia] = day.split("-").map(Number);
+        return Date.UTC(ano, mes - 1, dia) / 86_400_000;
+    };
+    return Math.round(emDias(to) - emDias(from));
+}

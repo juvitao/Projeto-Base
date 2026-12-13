@@ -19,3 +19,13 @@ export function limparDadosDaConta() {
     .filter((chave) => chave.startsWith("vora_settings_"))
     .forEach((chave) => localStorage.removeItem(chave));
 }
+
+/**
+ * Venda, recebimento, adiamento e cancelamento mexem em vários números de uma vez
+ * (lista de vendas, cobranças, saldo e ficha da cliente): tudo é buscado de novo.
+ */
+export function invalidarDinheiro() {
+  for (const chave of ["vendas", "cobrancas", "parcela-historico", "clientes", "cliente-historico"]) {
+    queryClient.invalidateQueries({ queryKey: [chave] });
+  }
+}

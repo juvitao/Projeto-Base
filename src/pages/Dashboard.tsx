@@ -18,6 +18,7 @@ import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
 import { Popover, PopoverContent, PopoverTrigger } from "@/components/ui/popover";
 import { useDashboardData } from "@/hooks/useDashboardData";
+import { useClients } from "@/hooks/useClients";
 import { supabase } from "@/integrations/supabase/client";
 import { useAuth } from "@/contexts/AuthContext";
 import { formatBRL } from "@/lib/financial-utils";
@@ -53,29 +54,28 @@ const Dashboard = () => {
     const [customStart, setCustomStart] = useState("");
     const [customEnd, setCustomEnd] = useState("");
 
-    // BI Rankings (server-side)
-    const [topProducts, setTopProducts] = useState<any[]>([]);
-    const [topClients, setTopClients] = useState<any[]>([]);
-    const [delinquentClients, setDelinquentClients] = useState<any[]>([]);
-
+    // Rankings: produtos pela RPC do banco; clientes pelos saldos que a lista de clientes já traz
+    const [topProducts, setTopProducts] = useState<{ brand_name: string; product_name: string; total_qty: number; total_revenue: number }[]>([]);
     const [rankingsError, setRankingsError] = useState<string | null>(null);
+    const { clients, error: clientsError, refetch: refetchClients } = useClients();
+    const topClients = useMemo(
+        () => clients.filter((c) => c.total_purchased > 0).sort((a, b) => b.total_purchased - a.total_purchased).slice(0, 10),
+        [clients],
+    );
+    const delinquentClients = useMemo(
+        () => clients.filter((c) => c.overdue_balance > 0).sort((a, b) => b.overdue_balance - a.overdue_balance).slice(0, 10),
+        [clients],
+    );
 
     const fetchRankings = useCallback(async () => {
         if (!user) return;
-        const [prodRes, clientRes, delinqRes] = await Promise.all([
-            supabase.rpc("get_top_products", { p_user_id: user.id, p_limit: 10 }),
-            supabase.rpc("get_top_clients", { p_user_id: user.id, p_limit: 10 }),
-            supabase.rpc("get_delinquent_clients", { p_user_id: user.id, p_limit: 10 }),
-        ]);
-        const falha = [prodRes, clientRes, delinqRes].find(r => r.error);
-        if (falha) {
-            setRankingsError(traduzErro(falha.error));
+        const { data: produtos, error } = await supabase.rpc("vora_top_produtos", { p_limit: 10 });
+        if (error) {
+            setRankingsError(traduzErro(error));
             return;
         }
         setRankingsError(null);
-        setTopProducts(prodRes.data ?? []);
-        setTopClients(clientRes.data ?? []);
-        setDelinquentClients(delinqRes.data ?? []);
+        setTopProducts(produtos ?? []);
     }, [user]);
 
     useEffect(() => {
@@ -326,8 +326,8 @@ const Dashboard = () => {
             </div>
 
             {/* ==================== ROW 5: BI RANKINGS ==================== */}
-            {rankingsError ? (
-                <LoadError what="os rankings" message={rankingsError} onRetry={fetchRankings} />
+            {rankingsError || clientsError ? (
+                <LoadError what="os rankings" message={rankingsError ?? clientsError ?? ""} onRetry={() => { fetchRankings(); refetchClients(); }} />
             ) : (
             <div className="grid gap-4 lg:grid-cols-3">
                 <RankingList
@@ -345,11 +345,11 @@ const Dashboard = () => {
                     title="Melhores Clientes"
                     icon={<TrendingUp className="w-3.5 h-3.5" />}
                     items={topClients.map(c => ({
-                        name: c.client_name,
-                        subtitle: c.client_phone,
-                        value: Number(c.total_paid),
+                        name: c.name,
+                        subtitle: c.phone,
+                        value: c.total_purchased,
                         badge: "green" as const,
-                        extra: `${c.on_time_payments} pagtos em dia`,
+                        extra: c.sales_count === 1 ? "1 compra" : `${c.sales_count} compras`,
                     }))}
                     valueColor="text-emerald-500"
                 />
@@ -357,11 +357,11 @@ const Dashboard = () => {
                     title="Clientes Inadimplentes"
                     icon={<AlertTriangle className="w-3.5 h-3.5" />}
                     items={delinquentClients.map(c => ({
-                        name: c.client_name,
-                        subtitle: c.client_phone,
-                        value: Number(c.overdue_amount),
+                        name: c.name,
+                        subtitle: c.phone,
+                        value: c.overdue_balance,
                         badge: "red" as const,
-                        extra: `${c.overdue_count} parcela(s)`,
+                        extra: c.overdue_count === 1 ? "1 parcela" : `${c.overdue_count} parcelas`,
                     }))}
                     valueColor="text-red-500"
                 />

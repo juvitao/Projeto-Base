@@ -21,27 +21,25 @@ import {
     Plus,
     Trash2,
     Loader2,
-    UserPlus,
-    User,
     Search,
     ShoppingCart,
 } from "lucide-react";
 import { formatBRL } from "@/lib/financial-utils";
-import { useClientSearch } from "@/hooks/useClientSearch";
 import { useInventory, type InventoryWithProduct } from "@/hooks/useInventory";
-import { ClientFormDialog } from "@/components/clients/ClientFormDialog";
+import { ClientPicker } from "@/components/shared/ClientPicker";
+import { Textarea } from "@/components/ui/textarea";
+import { useSaleActions } from "@/hooks/useSales";
+import { useToast } from "@/hooks/use-toast";
+import { traduzErro } from "@/lib/errors";
+import type { Client } from "@/hooks/useClients";
 import { MoneyInput } from "@/components/shared/MoneyInput";
 import { LoadError } from "@/components/shared/LoadError";
 import { addDays, brazilDayToTimestamp, getTodayStringInBrazil } from "@/lib/dateUtils";
-import { saleSchema, type CreateSalePayload } from "@/lib/schemas/sale";
+import { saleSchema } from "@/lib/schemas/sale";
 import { primeiraMensagem } from "@/lib/schemas/common";
-import type { Database } from "@/integrations/supabase/types";
-
-type Client = Database["public"]["Tables"]["vora_clients"]["Row"];
 
 interface CartItem {
     id: string;
-    product_id: string | null;
     inventory_id: string | null;
     name: string;
     quantity: number;
@@ -50,14 +48,13 @@ interface CartItem {
 }
 
 interface Installment {
-    amount_due: number;
+    amount: number;
     due_date: string;
 }
 
 interface Props {
     open: boolean;
     onClose: () => void;
-    onSave: (payload: CreateSalePayload) => Promise<string | null>;
 }
 
 const PAYMENT_OPTIONS = [
@@ -65,18 +62,18 @@ const PAYMENT_OPTIONS = [
     { value: "pix", label: "Pix" },
     { value: "debito", label: "Débito" },
     { value: "credito", label: "Crédito" },
-    { value: "fiado", label: "Venda na Confiança" },
+    { value: "fiado", label: "Fiado" },
 ];
+
+const FORMAS_DA_ENTRADA = PAYMENT_OPTIONS.filter((p) => p.value !== "fiado");
 
 let itemIdCounter = 0;
 
-export function SaleFormSheet({ open, onClose, onSave }: Props) {
+export function SaleFormSheet({ open, onClose }: Props) {
+    const { toast } = useToast();
+    const { createSale } = useSaleActions();
     // Client
     const [selectedClient, setSelectedClient] = useState<Client | null>(null);
-    const [clientQuery, setClientQuery] = useState("");
-    const [showClientDropdown, setShowClientDropdown] = useState(false);
-    const [quickClientOpen, setQuickClientOpen] = useState(false);
-    const { clients, isSearching, error: clientSearchError, searchClients } = useClientSearch();
 
     // Cart
     const [cartItems, setCartItems] = useState<CartItem[]>([]);
@@ -92,6 +89,8 @@ export function SaleFormSheet({ open, onClose, onSave }: Props) {
     // Installments
     const [numInstallments, setNumInstallments] = useState(2);
     const [downPayment, setDownPayment] = useState<number | null>(null);
+    const [downPaymentMethod, setDownPaymentMethod] = useState("dinheiro");
+    const [notes, setNotes] = useState("");
     const [firstInstallmentDate, setFirstInstallmentDate] = useState("");
     const [installments, setInstallments] = useState<Installment[]>([]);
 
@@ -102,13 +101,14 @@ export function SaleFormSheet({ open, onClose, onSave }: Props) {
     useEffect(() => {
         if (open) {
             setSelectedClient(null);
-            setClientQuery("");
             setCartItems([]);
             setPaymentMethod("dinheiro");
             setSaleDate(getTodayStringInBrazil());
             setDiscount(null);
             setNumInstallments(2);
             setDownPayment(null);
+            setDownPaymentMethod("dinheiro");
+            setNotes("");
             setFirstInstallmentDate("");
             setInstallments([]);
             setFormError(null);
@@ -116,16 +116,6 @@ export function SaleFormSheet({ open, onClose, onSave }: Props) {
             fetchInventory();
         }
     }, [open]);
-
-    // Client search
-    useEffect(() => {
-        if (clientQuery.length >= 2) {
-            searchClients(clientQuery);
-            setShowClientDropdown(true);
-        } else {
-            setShowClientDropdown(false);
-        }
-    }, [clientQuery]);
 
     // Filtered inventory for product search
     const filteredInventory = productQuery.length >= 2
@@ -157,14 +147,14 @@ export function SaleFormSheet({ open, onClose, onSave }: Props) {
         for (let i = 0; i < numInstallments; i++) {
             const isLast = i === numInstallments - 1;
             newInstallments.push({
-                amount_due: isLast ? remaining - perInstallment * (numInstallments - 1) : perInstallment,
+                amount: isLast ? Math.round((remaining - perInstallment * (numInstallments - 1)) * 100) / 100 : perInstallment,
                 due_date: addDays(firstInstallmentDate, i * 30),
             });
         }
         setInstallments(newInstallments);
     }, [paymentMethod, numInstallments, downPaymentNum, firstInstallmentDate, total]);
 
-    const installmentsTotal = installments.reduce((s, i) => s + i.amount_due, 0) + downPaymentNum;
+    const installmentsTotal = installments.reduce((s, i) => s + i.amount, 0) + downPaymentNum;
     const installmentsMatch = paymentMethod !== "fiado" || Math.abs(installmentsTotal - total) < 0.02;
 
     // Cart actions
@@ -173,7 +163,6 @@ export function SaleFormSheet({ open, onClose, onSave }: Props) {
             ...prev,
             {
                 id: String(++itemIdCounter),
-                product_id: invItem?.master_product_id ?? null,
                 inventory_id: invItem?.id ?? null,
                 name: invItem?.master_product?.name ?? "",
                 quantity: 1,
@@ -184,7 +173,7 @@ export function SaleFormSheet({ open, onClose, onSave }: Props) {
         setProductQuery("");
     };
 
-    const updateCartItem = (id: string, field: keyof CartItem, value: any) => {
+    const updateCartItem = (id: string, field: keyof CartItem, value: string | number) => {
         setCartItems((prev) =>
             prev.map((item) => (item.id === id ? { ...item, [field]: value } : item))
         );
@@ -212,18 +201,17 @@ export function SaleFormSheet({ open, onClose, onSave }: Props) {
             sale_date: brazilDayToTimestamp(saleDate),
             payment_method: paymentMethod,
             discount: discountNum,
-            total_amount: total,
-            installments: isFiado ? numInstallments : 1,
-            first_installment_date: isFiado && firstInstallmentDate ? `${firstInstallmentDate}T12:00:00-03:00` : "",
             items: cartItems.map((i) => ({
-                product_id: i.product_id,
                 inventory_id: i.inventory_id,
                 name: i.name,
                 quantity: i.quantity,
                 unit_price: i.unit_price,
                 needs_ordering: !i.inventory_id,
             })),
-            receivables: isFiado ? installments : [],
+            installments: isFiado ? installments : [],
+            down_payment: isFiado ? downPaymentNum : 0,
+            down_payment_method: isFiado && downPaymentNum > 0 ? downPaymentMethod : null,
+            notes: notes.trim() || null,
         });
         if (!parsed.success) {
             setFormError(primeiraMensagem(parsed.error));
@@ -233,9 +221,12 @@ export function SaleFormSheet({ open, onClose, onSave }: Props) {
         setFormError(null);
         setIsSubmitting(true);
         try {
-            // A baixa de estoque é feita pela própria RPC da venda, uma vez só.
-            const saleId = await onSave(parsed.data);
-            if (saleId) onClose();
+            // Estoque, caixa e parcelas são gravados pela RPC da venda, de uma vez só.
+            await createSale(parsed.data);
+            toast({ title: "Venda registrada" });
+            onClose();
+        } catch (err) {
+            toast({ title: "A venda não foi registrada", description: traduzErro(err), variant: "destructive" });
         } finally {
             setIsSubmitting(false);
         }
@@ -254,62 +245,8 @@ export function SaleFormSheet({ open, onClose, onSave }: Props) {
                     <ScrollArea className="flex-1">
                         <div className="p-4 sm:p-5 space-y-6 pb-48">
                             {/* ==================== CLIENTE ==================== */}
-                            <section className="space-y-3">
-                                <div className="flex items-center justify-between">
-                                    <Label className="text-sm font-bold">Cliente</Label>
-                                    <Button variant="ghost" size="sm" className="h-7 text-xs gap-1" onClick={() => setQuickClientOpen(true)}>
-                                        <UserPlus className="h-3.5 w-3.5" /> Novo cliente
-                                    </Button>
-                                </div>
-                                {selectedClient ? (
-                                    <div className="flex items-center justify-between bg-muted/50 p-3 rounded-lg">
-                                        <div>
-                                            <p className="font-medium text-sm">{selectedClient.name}</p>
-                                            <p className="text-xs text-muted-foreground">{selectedClient.phone}</p>
-                                        </div>
-                                        <Button variant="ghost" size="sm" onClick={() => { setSelectedClient(null); setClientQuery(""); }}>
-                                            Trocar
-                                        </Button>
-                                    </div>
-                                ) : (
-                                    <div className="relative">
-                                        <Search className="absolute left-3 top-1/2 -translate-y-1/2 h-4 w-4 text-muted-foreground" />
-                                        <Input
-                                            placeholder="Buscar cliente por nome ou telefone..."
-                                            className="pl-9 h-10 rounded-xl bg-muted/30 border-border/50 focus:bg-background transition-colors"
-                                            value={clientQuery}
-                                            onChange={(e) => setClientQuery(e.target.value)}
-                                            onFocus={() => clientQuery.length >= 2 && setShowClientDropdown(true)}
-                                        />
-                                        {clientSearchError && (
-                                            <p role="alert" className="mt-1.5 text-xs text-destructive">
-                                                A busca de clientes falhou. {clientSearchError}
-                                            </p>
-                                        )}
-                                        {showClientDropdown && !clientSearchError && !isSearching && clients.length === 0 && (
-                                            <p className="mt-1.5 text-xs text-muted-foreground">Nenhuma cliente com esse nome ou telefone.</p>
-                                        )}
-                                        {showClientDropdown && clients.length > 0 && (
-                                            <div className="absolute z-50 top-full left-0 right-0 mt-1.5 bg-popover border border-border/50 rounded-xl shadow-xl max-h-48 overflow-auto p-1">
-                                                {clients.map((c) => (
-                                                    <button
-                                                        key={c.id}
-                                                        className="w-full text-left px-3 py-2.5 hover:bg-primary/5 active:bg-primary/10 rounded-lg text-sm transition-colors flex items-center gap-3"
-                                                        onClick={() => { setSelectedClient(c); setShowClientDropdown(false); setClientQuery(""); }}
-                                                    >
-                                                        <div className="w-7 h-7 rounded-full bg-primary/10 flex items-center justify-center text-primary shrink-0">
-                                                            <User className="w-3 h-3" />
-                                                        </div>
-                                                        <div>
-                                                            <span className="font-medium block">{c.name}</span>
-                                                            <span className="text-muted-foreground text-xs">{c.phone}</span>
-                                                        </div>
-                                                    </button>
-                                                ))}
-                                            </div>
-                                        )}
-                                    </div>
-                                )}
+                            <section>
+                                <ClientPicker value={selectedClient} onChange={setSelectedClient} useExistingLabel="Usar esta cliente na venda" />
                             </section>
 
                             <Separator />
@@ -397,7 +334,6 @@ export function SaleFormSheet({ open, onClose, onSave }: Props) {
                                                         ...prev,
                                                         {
                                                             id: String(++itemIdCounter),
-                                                            product_id: null,
                                                             inventory_id: null,
                                                             name: productQuery.trim(),
                                                             quantity: 1,
@@ -459,10 +395,10 @@ export function SaleFormSheet({ open, onClose, onSave }: Props) {
                                     </div>
                                 </div>
 
-                                {/* Venda na Confiança / Parcelamento */}
+                                {/* Fiado: entrada e parcelas */}
                                 {paymentMethod === "fiado" && (
                                     <div className="space-y-3 bg-muted/30 p-3 rounded-lg">
-                                        <p className="text-xs font-semibold text-yellow-500">Venda na Confiança (Parcelado)</p>
+                                        <p className="text-xs font-semibold text-yellow-500">Fiado parcelado</p>
                                         <div className="grid grid-cols-3 gap-2">
                                             <div className="space-y-1">
                                                 <Label className="text-xs">Parcelas</Label>
@@ -490,6 +426,25 @@ export function SaleFormSheet({ open, onClose, onSave }: Props) {
                                             </div>
                                         </div>
 
+                                        {downPaymentNum > 0 && (
+                                            <div className="space-y-1">
+                                                <Label className="text-xs">Como ela pagou a entrada</Label>
+                                                <Select value={downPaymentMethod} onValueChange={setDownPaymentMethod}>
+                                                    <SelectTrigger className="h-8 text-sm" aria-label="Forma de pagamento da entrada">
+                                                        <SelectValue />
+                                                    </SelectTrigger>
+                                                    <SelectContent>
+                                                        {FORMAS_DA_ENTRADA.map((p) => (
+                                                            <SelectItem key={p.value} value={p.value}>{p.label}</SelectItem>
+                                                        ))}
+                                                    </SelectContent>
+                                                </Select>
+                                            </div>
+                                        )}
+                                        {downPaymentNum >= total && total > 0 && (
+                                            <p role="alert" className="text-xs text-destructive">A entrada precisa ser menor que o total da venda.</p>
+                                        )}
+
                                         {/* Installments list */}
                                         {installments.length > 0 && (
                                             <div className="space-y-2 mt-2">
@@ -514,10 +469,10 @@ export function SaleFormSheet({ open, onClose, onSave }: Props) {
                                                             className="h-7 text-xs flex-1"
                                                         />
                                                         <MoneyInput
-                                                            value={inst.amount_due}
+                                                            value={inst.amount}
                                                             onChange={(v) => {
                                                                 const updated = [...installments];
-                                                                updated[i] = { ...updated[i], amount_due: v ?? 0 };
+                                                                updated[i] = { ...updated[i], amount: v ?? 0 };
                                                                 setInstallments(updated);
                                                             }}
                                                             className="h-7 text-xs w-24"
@@ -525,16 +480,29 @@ export function SaleFormSheet({ open, onClose, onSave }: Props) {
                                                     </div>
                                                 ))}
                                                 <div className={`text-xs font-semibold flex justify-between pt-1 border-t ${installmentsMatch ? "text-emerald-500" : "text-red-500"}`}>
-                                                    <span>Total Parcelas</span>
+                                                    <span>Entrada mais parcelas</span>
                                                     <span>{formatBRL(installmentsTotal)}</span>
                                                 </div>
                                                 {!installmentsMatch && (
-                                                    <p className="text-xs text-red-500">⚠ Total das parcelas difere do valor da venda ({formatBRL(total)})</p>
+                                                    <p className="text-xs text-red-500">A entrada mais as parcelas não fecham com o total da venda ({formatBRL(total)}).</p>
                                                 )}
                                             </div>
                                         )}
                                     </div>
                                 )}
+
+                                <div className="space-y-1">
+                                    <Label htmlFor="venda-observacao" className="text-xs text-muted-foreground">Observação</Label>
+                                    <Textarea
+                                        id="venda-observacao"
+                                        placeholder="Ex.: entregar sábado"
+                                        value={notes}
+                                        onChange={(e) => setNotes(e.target.value)}
+                                        rows={2}
+                                        maxLength={500}
+                                        className="text-sm resize-none"
+                                    />
+                                </div>
                             </section>
                         </div>
                     </ScrollArea>
@@ -559,15 +527,6 @@ export function SaleFormSheet({ open, onClose, onSave }: Props) {
                     </div>
                 </SheetContent>
             </Sheet>
-
-            <ClientFormDialog
-                open={quickClientOpen}
-                onClose={() => setQuickClientOpen(false)}
-                initialName={clientQuery}
-                onSaved={(c) => { setSelectedClient(c); setClientQuery(""); }}
-                onUseExisting={(c) => { setSelectedClient(c); setClientQuery(""); }}
-                useExistingLabel="Usar esta cliente na venda"
-            />
         </>
     );
 }

@@ -1,122 +1,178 @@
-import { useState, useEffect, useCallback } from "react";
+import { useMutation, useQuery } from "@tanstack/react-query";
 import { supabase } from "@/integrations/supabase/client";
 import { useAuth } from "@/contexts/AuthContext";
-import { useToast } from "@/hooks/use-toast";
 import { traduzErro } from "@/lib/errors";
+import { invalidarDinheiro } from "@/lib/queryClient";
+import { formatBRL } from "@/lib/financial-utils";
 import type { CreateSalePayload } from "@/lib/schemas/sale";
-import type { Database } from "@/integrations/supabase/types";
 
-type Sale = Database["public"]["Tables"]["vora_sales"]["Row"];
-type SaleItem = Database["public"]["Tables"]["vora_sale_items"]["Row"];
-type Client = Database["public"]["Tables"]["vora_clients"]["Row"];
-
-export interface SaleWithDetails extends Sale {
-    client?: Client | null;
-    items?: SaleItem[];
+export interface ItemDaVenda {
+    id: string;
+    name: string;
+    quantity: number;
+    unit_price: number;
+    cost_price: number;
+    inventory_id: string | null;
 }
 
+/** Venda como a vora_sales_view entrega: lucro, margem, recebido e saldo já calculados no banco. */
+export interface Venda {
+    id: string;
+    display_id: number | null;
+    client_id: string | null;
+    client_name: string | null;
+    sale_day: string;
+    payment_method: string;
+    status: "active" | "cancelled";
+    cancel_reason: string | null;
+    notes: string | null;
+    discount: number;
+    total_amount: number;
+    down_payment: number;
+    installments: number;
+    profit: number;
+    margin_percent: number | null;
+    items_without_cost: number;
+    received: number;
+    open_balance: number;
+    items: ItemDaVenda[];
+}
+
+/** O que o cancelamento desfaz, dito em números antes de confirmar. */
+export function efeitosDeDesfazer(sale: Venda): string[] {
+    const pecas = sale.items.filter((i) => i.inventory_id).reduce((s, i) => s + i.quantity, 0);
+    const efeitos: string[] = [];
+    if (pecas > 0) efeitos.push(pecas === 1 ? "volta 1 item para o estoque" : `voltam ${pecas} itens para o estoque`);
+    if (sale.open_balance > 0) efeitos.push(`as parcelas em aberto (${formatBRL(sale.open_balance)}) deixam de ser cobradas`);
+    return efeitos;
+}
+
+/** Vendas da conta logada, da mais nova para a mais antiga, com os itens. */
 export function useSales() {
     const { user } = useAuth();
-    const { toast } = useToast();
-    const [sales, setSales] = useState<SaleWithDetails[]>([]);
-    const [isLoading, setIsLoading] = useState(true);
-    const [error, setError] = useState<string | null>(null);
-
-    const fetchSales = useCallback(async () => {
-        if (!user) return;
-        setIsLoading(true);
-        try {
-            // 1) Fetch sales with client data in one query
-            const { data: salesData, error } = await supabase
-                .from("vora_sales")
-                .select("*, client:vora_clients(*)")
-                .eq("user_id", user.id)
+    const consulta = useQuery({
+        queryKey: ["vendas", user?.id],
+        enabled: !!user,
+        queryFn: async (): Promise<Venda[]> => {
+            const { data: vendas, error } = await supabase
+                .from("vora_sales_view")
+                .select("*")
                 .order("sale_date", { ascending: false });
             if (error) throw error;
+            if (vendas.length === 0) return [];
 
-            const allSales = salesData ?? [];
-            if (allSales.length === 0) {
-                setSales([]);
-                setError(null);
-                return;
-            }
-
-            // 2) Batch-fetch all items for all sales in one query
-            const saleIds = allSales.map(s => s.id);
-            const { data: allItems, error: erroItens } = await supabase
+            const { data: itens, error: erroItens } = await supabase
                 .from("vora_sale_items")
-                .select("*")
-                .in("sale_id", saleIds);
+                .select("id, sale_id, name, quantity, unit_price, cost_price, inventory_id")
+                .in("sale_id", vendas.map((v) => v.id).filter((id): id is string => !!id));
             if (erroItens) throw erroItens;
 
-            const itemsBySale = new Map<string, SaleItem[]>();
-            (allItems ?? []).forEach(item => {
-                const list = itemsBySale.get(item.sale_id!) ?? [];
-                list.push(item);
-                itemsBySale.set(item.sale_id!, list);
-            });
-
-            // 3) Assemble
-            const salesWithDetails: SaleWithDetails[] = allSales.map((sale: any) => ({
-                ...sale,
-                client: sale.client ?? null,
-                items: itemsBySale.get(sale.id) ?? [],
+            return vendas.map((v) => ({
+                id: v.id ?? "",
+                display_id: v.display_id,
+                client_id: v.client_id,
+                client_name: v.client_name,
+                sale_day: v.sale_day ?? "",
+                payment_method: v.payment_method ?? "",
+                status: v.status === "cancelled" ? "cancelled" : "active",
+                cancel_reason: v.cancel_reason,
+                notes: v.notes,
+                discount: Number(v.discount ?? 0),
+                total_amount: Number(v.total_amount ?? 0),
+                down_payment: Number(v.down_payment ?? 0),
+                installments: Number(v.installments ?? 1),
+                profit: Number(v.profit ?? 0),
+                margin_percent: v.margin_percent == null ? null : Number(v.margin_percent),
+                items_without_cost: Number(v.items_without_cost ?? 0),
+                received: Number(v.received ?? 0),
+                open_balance: Number(v.open_balance ?? 0),
+                items: itens
+                    .filter((i) => i.sale_id === v.id)
+                    .map((i) => ({
+                        id: i.id,
+                        name: i.name,
+                        quantity: Number(i.quantity),
+                        unit_price: Number(i.unit_price),
+                        cost_price: Number(i.cost_price ?? 0),
+                        inventory_id: i.inventory_id,
+                    })),
             }));
+        },
+    });
 
-            setSales(salesWithDetails);
-            setError(null);
-        } catch (err) {
-            setError(traduzErro(err));
-        } finally {
-            setIsLoading(false);
-        }
-    }, [user]);
+    return {
+        sales: consulta.data ?? [],
+        isLoading: consulta.isLoading,
+        error: consulta.error ? traduzErro(consulta.error) : null,
+        refetch: consulta.refetch,
+    };
+}
 
-    useEffect(() => {
-        fetchSales();
-    }, [fetchSales]);
-
-    const createSale = async (payload: CreateSalePayload): Promise<string | null> => {
-        if (!user) return null;
-        try {
-            const { data, error } = await supabase.rpc("create_sale_with_receivables", {
-                p_user_id: user.id,
-                p_client_id: payload.client_id,
-                p_sale_date: payload.sale_date,
-                p_payment_method: payload.payment_method,
-                p_discount: payload.discount,
-                p_total_amount: payload.total_amount,
-                p_installments: payload.installments,
-                p_first_installment_date: payload.first_installment_date || "",
-                p_items: payload.items,
-                p_receivables: payload.receivables,
+/**
+ * Escritas da venda. Tudo passa por RPC: estoque, caixa e parcelas mudam juntos no banco,
+ * numa transação só. O dono é sempre quem está logado (o front não manda id de conta).
+ */
+export function useSaleActions() {
+    const criar = useMutation({
+        mutationFn: async (venda: CreateSalePayload): Promise<string> => {
+            const { data, error } = await supabase.rpc("vora_criar_venda", {
+                p_client_id: venda.client_id,
+                p_sale_date: venda.sale_date,
+                p_payment_method: venda.payment_method,
+                p_discount: venda.discount,
+                p_items: venda.items,
+                p_installments: venda.installments,
+                p_down_payment: venda.down_payment,
+                p_down_payment_method: venda.down_payment_method ?? undefined,
+                p_notes: venda.notes ?? undefined,
             });
             if (error) throw error;
-            toast({ title: "Venda registrada com sucesso!" });
-            fetchSales();
             return data;
-        } catch (err) {
-            toast({ title: "A venda não foi registrada", description: traduzErro(err), variant: "destructive" });
-            return null;
-        }
-    };
+        },
+        onSuccess: invalidarDinheiro,
+    });
 
-    const deleteSale = async (id: string) => {
-        if (!user) return;
-        try {
-            // Usa RPC atômica — tudo roda em uma transação no banco
-            const { error } = await supabase.rpc("delete_sale_atomic", {
-                p_sale_id: id,
-                p_user_id: user.id,
+    const cancelar = useMutation({
+        mutationFn: async (dados: { id: string; reason: string; devolver_dinheiro: boolean }) => {
+            const { error } = await supabase.rpc("vora_cancelar_venda", {
+                p_sale_id: dados.id,
+                p_reason: dados.reason,
+                p_devolver_dinheiro: dados.devolver_dinheiro,
             });
             if (error) throw error;
+        },
+        onSuccess: invalidarDinheiro,
+    });
 
-            toast({ title: "Venda excluída e estoque revertido!" });
-            fetchSales();
-        } catch (err) {
-            toast({ title: "A venda não foi excluída", description: traduzErro(err), variant: "destructive" });
-        }
+    const excluir = useMutation({
+        mutationFn: async (id: string) => {
+            const { error } = await supabase.rpc("vora_excluir_venda", { p_sale_id: id });
+            if (error) throw error;
+        },
+        onSuccess: invalidarDinheiro,
+    });
+
+    const salvarObservacao = useMutation({
+        mutationFn: async (dados: { id: string; notes: string }) => {
+            // Única coluna da venda que o banco deixa alterar direto (RLS + gatilho)
+            const { data, error } = await supabase
+                .from("vora_sales")
+                .update({ notes: dados.notes.trim() || null })
+                .eq("id", dados.id)
+                .select("id");
+            if (error) throw error;
+            if (data.length === 0) throw { code: "PGRST116" };
+        },
+        onSuccess: invalidarDinheiro,
+    });
+
+    return {
+        createSale: criar.mutateAsync,
+        cancelSale: cancelar.mutateAsync,
+        deleteSale: excluir.mutateAsync,
+        saveSaleNotes: salvarObservacao.mutateAsync,
+        isCancelling: cancelar.isPending,
+        isDeleting: excluir.isPending,
+        isSavingNotes: salvarObservacao.isPending,
     };
-
-    return { sales, isLoading, error, fetchSales, createSale, deleteSale };
 }

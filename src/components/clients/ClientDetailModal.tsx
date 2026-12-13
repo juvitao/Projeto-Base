@@ -17,7 +17,6 @@ import {
     ArchiveRestore,
     Cake,
     Calendar,
-    Check,
     CircleDollarSign,
     Loader2,
     Mail,
@@ -40,8 +39,12 @@ import {
     useClientHistory,
     useSaveClientNotes,
     type ClienteDaLista,
-    type ParcelaDaCliente,
 } from "@/hooks/useClients";
+import { prazoDaParcela, tituloDaParcela, useReceivables } from "@/hooks/useReceivables";
+import { mensagemDaCliente } from "@/lib/whatsapp";
+import { WhatsAppChargeButton } from "@/components/shared/WhatsAppChargeButton";
+import { ReceivableTag } from "@/components/receivables/ReceivableTag";
+import { ReceivableDetailDialog } from "@/components/receivables/ReceivableDetailDialog";
 
 interface ClientDetailModalProps {
     /** Cliente aberta, vinda da lista em cache: editar ou arquivar reflete aqui na hora. */
@@ -59,23 +62,16 @@ const PAYMENT_LABELS: Record<string, string> = {
     fiado: "Fiado",
 };
 
-/** Situação da parcela pelo que a view entrega: o atraso é calculado no banco, não gravado. */
-function situacaoDaParcela(p: ParcelaDaCliente): { texto: string; classe: string; icone?: typeof Check } {
-    if (p.status === "paid") return { texto: "Pago", classe: "bg-primary/10 text-primary", icone: Check };
-    if (p.status === "cancelled") return { texto: "Cancelada", classe: "bg-muted text-muted-foreground" };
-    if (p.is_overdue) return { texto: "Atrasado", classe: "bg-destructive/10 text-destructive", icone: AlertCircle };
-    return { texto: "Em dia", classe: "bg-muted text-muted-foreground" };
-}
-
-function prazoDaParcela(p: ParcelaDaCliente): string {
-    if (p.status === "paid" || p.status === "cancelled") return `Vencimento ${formatDateBR(p.due_date)}`;
-    if (p.is_overdue) return p.days_overdue === 1 ? "Venceu ontem" : `Venceu há ${p.days_overdue} dias`;
-    return `Vence ${formatDateBR(p.due_date)}`;
-}
-
 export function ClientDetailModal({ client, onClose, onOpenOther }: ClientDetailModalProps) {
     const { toast } = useToast();
-    const { sales, receivables, isLoading, error: historyError, refetch } = useClientHistory(client?.id ?? null);
+    const { sales, isLoading: carregandoCompras, error: erroDasCompras, refetch: recarregarCompras } = useClientHistory(client?.id ?? null);
+    // Parcelas pelo id da cliente: fiado avulso e dívida antiga aparecem junto com as de venda
+    const cobrancas = useReceivables();
+    const receivables = cobrancas.receivables.filter((r) => r.client_id === client?.id);
+    const isLoading = carregandoCompras || cobrancas.isLoading;
+    const historyError = erroDasCompras ?? cobrancas.error;
+    const refetch = () => { recarregarCompras(); cobrancas.refetch(); };
+    const [openReceivableId, setOpenReceivableId] = useState<string | null>(null);
     const { saveNotes, isSavingNotes } = useSaveClientNotes();
     const { archiveClient, isArchiving } = useArchiveClient();
     const [notes, setNotes] = useState("");
@@ -155,6 +151,15 @@ export function ClientDetailModal({ client, onClose, onOpenOther }: ClientDetail
                     <Numero rotulo="Última compra" valor={client.last_sale_at ? formatDateBR(client.last_sale_at) : "Nenhuma"} />
                 </div>
 
+                {client.open_balance > 0 && (
+                    <div className="px-6 pb-4">
+                        <WhatsAppChargeButton
+                            telefone={client.phone}
+                            mensagem={mensagemDaCliente({ nome: client.name, emAberto: client.open_balance, vencido: client.overdue_balance })}
+                        />
+                    </div>
+                )}
+
                 <Separator />
 
                 <ScrollArea className="flex-1 max-h-[52vh]">
@@ -194,7 +199,7 @@ export function ClientDetailModal({ client, onClose, onOpenOther }: ClientDetail
                                 <Loader2 className="w-6 h-6 animate-spin text-primary" />
                             </div>
                         ) : historyError ? (
-                            <LoadError what="as compras e parcelas" message={historyError} onRetry={() => refetch()} />
+                            <LoadError what="as compras e parcelas" message={historyError} onRetry={refetch} />
                         ) : (
                             <>
                                 <section>
@@ -249,35 +254,29 @@ export function ClientDetailModal({ client, onClose, onOpenOther }: ClientDetail
                                                 <CircleDollarSign className="w-4 h-4 text-muted-foreground" /> Parcelas ({receivables.length})
                                             </h3>
                                             <div className="space-y-1.5">
-                                                {receivables.map((recv) => {
-                                                    const situacao = situacaoDaParcela(recv);
-                                                    const Icone = situacao.icone;
-                                                    const aberta = recv.status === "pending";
-                                                    return (
-                                                        <div key={recv.id} className="flex items-center justify-between gap-3 border rounded-lg px-3 py-2">
-                                                            <div className="min-w-0">
-                                                                <p className="text-sm font-medium">
-                                                                    {recv.installment_number ? `Parcela ${recv.installment_number}` : "Cobrança avulsa"}
-                                                                    {recv.sale_display_id ? `, venda ${recv.sale_display_id}` : ""}
-                                                                </p>
-                                                                <p className="text-xs text-muted-foreground">
-                                                                    {prazoDaParcela(recv)}
-                                                                    {recv.deferral_count > 0 && `, adiada ${recv.deferral_count} ${recv.deferral_count === 1 ? "vez" : "vezes"}`}
-                                                                </p>
-                                                            </div>
-                                                            <div className="text-right shrink-0 space-y-1">
-                                                                <p className="text-sm font-semibold tabular-nums">{formatBRL(recv.amount_due)}</p>
-                                                                {aberta && recv.balance < recv.amount_due && (
-                                                                    <p className="text-xs text-muted-foreground tabular-nums">Falta {formatBRL(recv.balance)}</p>
-                                                                )}
-                                                                <span className={`inline-flex h-6 items-center gap-1 rounded-full px-2.5 text-xs font-medium ${situacao.classe}`}>
-                                                                    {Icone && <Icone className="w-3.5 h-3.5" />}
-                                                                    {situacao.texto}
-                                                                </span>
-                                                            </div>
+                                                {receivables.map((recv) => (
+                                                    <button
+                                                        key={recv.id}
+                                                        type="button"
+                                                        onClick={() => setOpenReceivableId(recv.id)}
+                                                        className="w-full flex items-center justify-between gap-3 border rounded-lg px-3 py-2 text-left hover:bg-muted/50 active:bg-muted"
+                                                    >
+                                                        <div className="min-w-0">
+                                                            <p className="text-sm font-medium">{tituloDaParcela(recv)}</p>
+                                                            <p className="text-xs text-muted-foreground">
+                                                                {prazoDaParcela(recv)}
+                                                                {recv.deferral_count > 0 && `, adiada ${recv.deferral_count} ${recv.deferral_count === 1 ? "vez" : "vezes"}`}
+                                                            </p>
                                                         </div>
-                                                    );
-                                                })}
+                                                        <div className="text-right shrink-0 space-y-1">
+                                                            <p className="text-sm font-semibold tabular-nums">{formatBRL(recv.amount_due)}</p>
+                                                            {recv.status === "pending" && recv.amount_paid > 0 && (
+                                                                <p className="text-xs text-muted-foreground tabular-nums">Falta {formatBRL(recv.balance)}</p>
+                                                            )}
+                                                            <ReceivableTag parcela={recv} />
+                                                        </div>
+                                                    </button>
+                                                ))}
                                             </div>
                                         </section>
                                     </>
@@ -311,6 +310,8 @@ export function ClientDetailModal({ client, onClose, onOpenOther }: ClientDetail
                     </div>
                 </ScrollArea>
             </DialogContent>
+
+            <ReceivableDetailDialog receivableId={openReceivableId} onClose={() => setOpenReceivableId(null)} />
 
             <ClientFormDialog
                 open={editOpen}

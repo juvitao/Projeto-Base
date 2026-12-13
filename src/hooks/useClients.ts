@@ -31,20 +31,6 @@ export interface VendaDaCliente {
     items: { name: string; quantity: number; unit_price: number }[];
 }
 
-/** Parcela da cliente como a view entrega: saldo e atraso já calculados no banco. */
-export interface ParcelaDaCliente {
-    id: string;
-    installment_number: number | null;
-    sale_display_id: number | null;
-    amount_due: number;
-    balance: number;
-    due_date: string;
-    status: string;
-    is_overdue: boolean;
-    days_overdue: number;
-    deferral_count: number;
-}
-
 /** O telefone informado já é de outra cliente da conta. A tela oferece abrir o cadastro dela. */
 export class TelefoneRepetidoError extends Error {
     constructor(public readonly existente: Client) {
@@ -112,27 +98,19 @@ export function useClients() {
     };
 }
 
-/** Histórico de uma cliente: vendas com itens e parcelas, lidos das views do banco. */
+/** Compras de uma cliente, com os itens, lidas da view do banco. As parcelas vêm de useReceivables. */
 export function useClientHistory(clientId: string | null) {
     const { user } = useAuth();
     const consulta = useQuery({
         queryKey: chaveHistorico(user?.id, clientId),
         enabled: !!user && !!clientId,
-        queryFn: async (): Promise<{ sales: VendaDaCliente[]; receivables: ParcelaDaCliente[] }> => {
-            const [vendas, parcelas] = await Promise.all([
-                supabase
+        queryFn: async (): Promise<VendaDaCliente[]> => {
+            const vendas = await supabase
                     .from("vora_sales_view")
                     .select("id, sale_day, total_amount, payment_method, status, notes, open_balance")
                     .eq("client_id", clientId!)
-                    .order("sale_date", { ascending: false }),
-                supabase
-                    .from("vora_receivables_view")
-                    .select("id, installment_number, sale_display_id, amount_due, balance, due_date, status, is_overdue, days_overdue, deferral_count")
-                    .eq("client_id", clientId!)
-                    .order("due_date", { ascending: true }),
-            ]);
+                    .order("sale_date", { ascending: false });
             if (vendas.error) throw vendas.error;
-            if (parcelas.error) throw parcelas.error;
 
             const idsDasVendas = vendas.data.map((v) => v.id).filter((id): id is string => !!id);
             let itens: { sale_id: string | null; name: string; quantity: number; unit_price: number }[] = [];
@@ -142,8 +120,7 @@ export function useClientHistory(clientId: string | null) {
                 itens = resposta.data;
             }
 
-            return {
-                sales: vendas.data.map((v) => ({
+            return vendas.data.map((v) => ({
                     id: v.id ?? "",
                     sale_day: v.sale_day,
                     total_amount: Number(v.total_amount ?? 0),
@@ -154,26 +131,12 @@ export function useClientHistory(clientId: string | null) {
                     items: itens
                         .filter((i) => i.sale_id === v.id)
                         .map((i) => ({ name: i.name, quantity: Number(i.quantity), unit_price: Number(i.unit_price) })),
-                })),
-                receivables: parcelas.data.map((p) => ({
-                    id: p.id ?? "",
-                    installment_number: p.installment_number,
-                    sale_display_id: p.sale_display_id,
-                    amount_due: Number(p.amount_due ?? 0),
-                    balance: Number(p.balance ?? 0),
-                    due_date: p.due_date ?? "",
-                    status: p.status ?? "pending",
-                    is_overdue: !!p.is_overdue,
-                    days_overdue: Number(p.days_overdue ?? 0),
-                    deferral_count: Number(p.deferral_count ?? 0),
-                })),
-            };
+            }));
         },
     });
 
     return {
-        sales: consulta.data?.sales ?? [],
-        receivables: consulta.data?.receivables ?? [],
+        sales: consulta.data ?? [],
         isLoading: consulta.isLoading,
         error: consulta.error ? traduzErro(consulta.error) : null,
         refetch: consulta.refetch,

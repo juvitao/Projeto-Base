@@ -51,6 +51,13 @@ export const INCOME_CATEGORIES = [
     { value: "outros_receita", label: "Outros" },
 ] as const;
 
+// Categorias que só o banco grava (venda, fiado, estorno). Não entram no formulário de lançamento manual.
+const CATEGORIAS_DO_SISTEMA = [
+    { value: "entrada_fiado", label: "Entrada de fiado" },
+    { value: "recebimento_fiado", label: "Recebimento de fiado" },
+    { value: "estorno_venda", label: "Devolução" },
+] as const;
+
 // Categorias de despesa
 export const EXPENSE_CATEGORIES = [
     { value: "compra_produtos", label: "Compra de Produtos" },
@@ -62,18 +69,11 @@ export const EXPENSE_CATEGORIES = [
     { value: "outros_despesa", label: "Outros" },
 ] as const;
 
-// Status de recebíveis
-export const RECEIVABLE_STATUSES = [
-    { value: "pending", label: "Pendente", color: "text-yellow-500" },
-    { value: "paid", label: "Pago", color: "text-green-500" },
-    { value: "overdue", label: "Atrasado", color: "text-red-500" },
-] as const;
-
 /**
  * Retorna o label de uma categoria a partir do value
  */
 export function getCategoryLabel(value: string): string {
-    const all = [...INCOME_CATEGORIES, ...EXPENSE_CATEGORIES];
+    const all = [...INCOME_CATEGORIES, ...EXPENSE_CATEGORIES, ...CATEGORIAS_DO_SISTEMA];
     return all.find((c) => c.value === value)?.label ?? value;
 }
 
@@ -81,20 +81,8 @@ export function getCategoryLabel(value: string): string {
  * Retorna o label de um método de pagamento
  */
 export function getPaymentLabel(value: string): string {
+    if (value === "credito") return "Crédito";
     return PAYMENT_METHODS.find((p) => p.value === value)?.label ?? value;
-}
-
-/**
- * Retorna info do status de recebível
- */
-export function getStatusInfo(status: string) {
-    return (
-        RECEIVABLE_STATUSES.find((s) => s.value === status) ?? {
-            value: status,
-            label: status,
-            color: "text-muted-foreground",
-        }
-    );
 }
 
 /**

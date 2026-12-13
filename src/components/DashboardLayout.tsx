@@ -1,6 +1,8 @@
 import { SidebarInset, SidebarProvider, SidebarTrigger } from "@/components/ui/sidebar";
 import { AppSidebar } from "@/components/AppSidebar";
-import { Menu, User } from "lucide-react";
+import { useState } from "react";
+import { Menu, Plus, User } from "lucide-react";
+import { SaleFormSheet } from "@/components/sales/SaleFormSheet";
 import { Button } from "@/components/ui/button";
 import { useLocation } from "react-router-dom";
 import { useAuth } from "@/contexts/AuthContext";
@@ -14,6 +16,7 @@ import {
 function DashboardContent({ children }: { children: React.ReactNode }) {
   const location = useLocation();
   const { signOut, user } = useAuth();
+  const [saleOpen, setSaleOpen] = useState(false);
 
   return (
     <SidebarInset className="w-full max-w-[100vw] overflow-x-hidden m-0 box-border bg-background">
@@ -31,7 +34,10 @@ function DashboardContent({ children }: { children: React.ReactNode }) {
           </div>
         </div>
 
-        <div className="flex items-center gap-4">
+        <div className="flex items-center gap-2">
+          <Button size="sm" className="gap-1.5 active:scale-95 transition-transform" onClick={() => setSaleOpen(true)}>
+            <Plus className="h-4 w-4" /> Nova venda
+          </Button>
           <DropdownMenu>
             <DropdownMenuTrigger asChild>
               <Button variant="ghost" size="icon" className="rounded-full">
@@ -53,6 +59,9 @@ function DashboardContent({ children }: { children: React.ReactNode }) {
       <main className="flex-1 p-4 md:p-6 lg:p-8">
         {children}
       </main>
+
+      {/* Só existe enquanto aberta: fechada, não busca estoque à toa em toda tela */}
+      {saleOpen && <SaleFormSheet open onClose={() => setSaleOpen(false)} />}
     </SidebarInset>
   );
 }

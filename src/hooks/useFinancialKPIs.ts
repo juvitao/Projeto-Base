@@ -15,7 +15,7 @@ export interface FinancialKPIs {
 
 export function useFinancialKPIs(): { kpis: FinancialKPIs; isLoading: boolean; error: string | null; refetch: () => void } {
     const { entries, isLoading: entriesLoading, error: entriesError, fetchEntries } = useFinancialEntries();
-    const { receivables, isLoading: receivablesLoading, error: receivablesError, fetchReceivables } = useReceivables();
+    const { receivables, isLoading: receivablesLoading, error: receivablesError, refetch: refetchReceivables } = useReceivables();
 
     const kpis = useMemo<FinancialKPIs>(() => {
         const incomes = entries.filter((e) => e.type === "income");
@@ -26,17 +26,18 @@ export function useFinancialKPIs(): { kpis: FinancialKPIs; isLoading: boolean; e
         const totalExpenses = expenses.reduce((sum, e) => sum + Number(e.amount), 0);
         const realProfit = totalNetIncome - totalExpenses;
 
-        const pendingRecv = receivables.filter((r) => r.status === "pending" || r.status === "overdue");
-        const overdueRecv = receivables.filter((r) => r.status === "overdue");
+        // O atraso vem calculado da view; nada de status "overdue" gravado
+        const pendingRecv = receivables.filter((r) => r.status === "pending");
+        const overdueRecv = pendingRecv.filter((r) => r.is_overdue);
 
         return {
             totalIncome,
             totalExpenses,
             realProfit,
             totalNetIncome,
-            pendingReceivables: pendingRecv.reduce((sum, r) => sum + (Number(r.amount_due) - Number(r.amount_paid)), 0),
+            pendingReceivables: pendingRecv.reduce((sum, r) => sum + r.balance, 0),
             pendingReceivablesCount: pendingRecv.length,
-            overdueReceivables: overdueRecv.reduce((sum, r) => sum + (Number(r.amount_due) - Number(r.amount_paid)), 0),
+            overdueReceivables: overdueRecv.reduce((sum, r) => sum + r.balance, 0),
             overdueCount: overdueRecv.length,
         };
     }, [entries, receivables]);
@@ -45,6 +46,6 @@ export function useFinancialKPIs(): { kpis: FinancialKPIs; isLoading: boolean; e
         kpis,
         isLoading: entriesLoading || receivablesLoading,
         error: entriesError ?? receivablesError,
-        refetch: () => { fetchEntries(); fetchReceivables(); },
+        refetch: () => { fetchEntries(); refetchReceivables(); },
     };
 }

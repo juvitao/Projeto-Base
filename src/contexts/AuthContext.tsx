@@ -12,6 +12,7 @@ export interface VoraProfile {
     is_active: boolean;
     business_name: string | null;
     phone: string | null;
+    charge_message_template: string | null;
     created_at: string;
     updated_at: string;
 }
