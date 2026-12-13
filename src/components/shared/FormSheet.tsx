@@ -1,4 +1,5 @@
-import type { FormEvent, ReactNode } from "react";
+import { useEffect, useState, type FormEvent, type ReactNode } from "react";
+import { AlertDialog, AlertDialogAction, AlertDialogCancel, AlertDialogContent, AlertDialogDescription, AlertDialogFooter, AlertDialogHeader, AlertDialogTitle } from "@/components/ui/alert-dialog";
 import { Sheet, SheetContent, SheetDescription, SheetTitle } from "@/components/ui/sheet";
 import { cn } from "@/lib/utils";
 import { useIsDesktop } from "@/hooks/useIsDesktop";
@@ -25,6 +26,21 @@ interface Props {
  */
 export function FormSheet({ open, onClose, title, description, footer, onSubmit, busy = false, children, "data-testid": testId }: Props) {
     const computador = useIsDesktop();
+    // Formulário com algo digitado: fechar pede confirmação, e fechar/recarregar a aba avisa o navegador.
+    const [sujo, setSujo] = useState(false);
+    const [confirmarSaida, setConfirmarSaida] = useState(false);
+    useEffect(() => { if (open) setSujo(false); }, [open]);
+    useEffect(() => {
+        if (!open || !sujo) return;
+        const avisar = (e: BeforeUnloadEvent) => { e.preventDefault(); e.returnValue = ""; };
+        window.addEventListener("beforeunload", avisar);
+        return () => window.removeEventListener("beforeunload", avisar);
+    }, [open, sujo]);
+    const pedirFechar = () => {
+        if (busy) return;
+        if (onSubmit && sujo) setConfirmarSaida(true);
+        else onClose();
+    };
     const miolo = (
         <>
             <div className="shrink-0 border-b border-border px-4 pb-3 pr-14 pt-4 lg:px-5 lg:pr-14">
@@ -40,7 +56,8 @@ export function FormSheet({ open, onClose, title, description, footer, onSubmit,
         </>
     );
     return (
-        <Sheet open={open} onOpenChange={(aberto) => !aberto && !busy && onClose()}>
+        <>
+        <Sheet open={open} onOpenChange={(aberto) => !aberto && pedirFechar()}>
             <SheetContent
                 side={computador ? "right" : "bottom"}
                 data-testid={testId}
@@ -57,11 +74,24 @@ export function FormSheet({ open, onClose, title, description, footer, onSubmit,
                 )}
             >
                 {onSubmit ? (
-                    <form onSubmit={(e) => { e.stopPropagation(); onSubmit(e); }} noValidate className="flex min-h-0 flex-1 flex-col">{miolo}</form>
+                    <form onSubmit={(e) => { e.stopPropagation(); onSubmit(e); }} onInput={() => setSujo(true)} onChange={() => setSujo(true)} noValidate className="flex min-h-0 flex-1 flex-col">{miolo}</form>
                 ) : (
                     <div className="flex min-h-0 flex-1 flex-col">{miolo}</div>
                 )}
             </SheetContent>
         </Sheet>
+        <AlertDialog open={confirmarSaida} onOpenChange={setConfirmarSaida}>
+            <AlertDialogContent>
+                <AlertDialogHeader>
+                    <AlertDialogTitle>Sair sem salvar?</AlertDialogTitle>
+                    <AlertDialogDescription>O que você escreveu aqui vai se perder.</AlertDialogDescription>
+                </AlertDialogHeader>
+                <AlertDialogFooter>
+                    <AlertDialogCancel>Continuar escrevendo</AlertDialogCancel>
+                    <AlertDialogAction onClick={() => { setConfirmarSaida(false); setSujo(false); onClose(); }}>Sair sem salvar</AlertDialogAction>
+                </AlertDialogFooter>
+            </AlertDialogContent>
+        </AlertDialog>
+        </>
     );
 }

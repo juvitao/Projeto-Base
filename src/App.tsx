@@ -24,11 +24,6 @@ import SettingsPage from "./pages/Settings";
 import Login from "./pages/Login";
 import SignUp from "./pages/SignUp";
 import NotFound from "./pages/NotFound";
-import { AdminRoute } from "./components/admin/AdminRoute";
-import { AdminLayout } from "./components/admin/AdminLayout";
-import AdminDashboard from "./pages/admin/AdminDashboard";
-import AdminUsers from "./pages/admin/AdminUsers";
-import AdminPlans from "./pages/admin/AdminPlans";
 
 // Deep Link Handler (Simplified)
 const DeepLinkHandler = ({ children }: { children: React.ReactNode }) => {
@@ -184,20 +179,6 @@ const App = () => (
                     </ProtectedRoute>
                   }
                 />
-
-                {/* Admin Panel (RBAC: admin only) */}
-                <Route
-                  path="/admin"
-                  element={
-                    <AdminRoute>
-                      <AdminLayout />
-                    </AdminRoute>
-                  }
-                >
-                  <Route index element={<AdminDashboard />} />
-                  <Route path="users" element={<AdminUsers />} />
-                  <Route path="plans" element={<AdminPlans />} />
-                </Route>
 
                 {/* Catch-all route */}
                 <Route path="*" element={<NotFound />} />

@@ -33,9 +33,6 @@ interface AuthContextType {
     user: User | null;
     isLoading: boolean;
     signOut: () => Promise<void>;
-    // RBAC
-    role: "admin" | "seller";
-    isAdmin: boolean;
     // Profile & Plan
     profile: VoraProfile | null;
     plan: VoraPlan | null;
@@ -47,8 +44,6 @@ const AuthContext = createContext<AuthContextType>({
     user: null,
     isLoading: true,
     signOut: async () => { },
-    role: "seller",
-    isAdmin: false,
     profile: null,
     plan: null,
     refreshProfile: async () => { },
@@ -60,11 +55,6 @@ export const AuthProvider = ({ children }: { children: React.ReactNode }) => {
     const [isLoading, setIsLoading] = useState(true);
     const [profile, setProfile] = useState<VoraProfile | null>(null);
     const [plan, setPlan] = useState<VoraPlan | null>(null);
-
-    // Read role from JWT metadata (zero-latency, no extra DB query)
-    const role: "admin" | "seller" =
-        (user?.app_metadata?.role as "admin" | "seller") || "seller";
-    const isAdmin = role === "admin";
 
     // Fetch full profile + plan from DB (called once on login)
     const fetchProfile = async (userId: string) => {
@@ -135,7 +125,6 @@ export const AuthProvider = ({ children }: { children: React.ReactNode }) => {
     return (
         <AuthContext.Provider value={{
             session, user, isLoading, signOut,
-            role, isAdmin,
             profile, plan, refreshProfile,
         }}>
             {children}
