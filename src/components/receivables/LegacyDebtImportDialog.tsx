@@ -142,15 +142,15 @@ export function LegacyDebtImportDialog({ open, onClose }: Props) {
         <Dialog open={open} onOpenChange={v => !v && handleClose()}>
             <DialogContent className="sm:max-w-lg">
                 <DialogHeader>
-                    <DialogTitle className="text-xl font-black uppercase tracking-tight flex items-center gap-2">
+                    <DialogTitle className="text-xl font-semibold tracking-tight flex items-center gap-2">
                         <History className="w-5 h-5 text-primary" /> Importar Dívida Antiga
                     </DialogTitle>
                 </DialogHeader>
 
                 {result !== null ? (
                     <div className="py-8 text-center space-y-3">
-                        <CheckCircle2 className="w-12 h-12 text-emerald-500 mx-auto" />
-                        <p className="text-lg font-bold">{result} parcelas importadas!</p>
+                        <CheckCircle2 className="w-12 h-12 text-primary mx-auto" />
+                        <p className="text-lg font-semibold">{result} parcelas importadas!</p>
                         <p className="text-sm text-muted-foreground">
                             Cliente: {client?.name}. Saldo: {formatBRL(remaining)}
                         </p>
@@ -159,13 +159,13 @@ export function LegacyDebtImportDialog({ open, onClose }: Props) {
                 ) : (
                     <>
                         <div className="space-y-4 max-h-[60vh] overflow-y-auto pr-1">
-                            <p className="text-xs text-muted-foreground">
+                            <p className="text-caption text-muted-foreground">
                                 Registre uma venda antiga que ainda está sendo paga parcelado. O sistema gera as parcelas automaticamente.
                             </p>
 
                             <ClientPicker value={client} onChange={setClient} useExistingLabel="Usar esta cliente" />
                             <div className="space-y-1.5">
-                                <Label className="text-xs font-bold uppercase">Produtos</Label>
+                                <Label className="text-caption font-semibold ">Produtos</Label>
                                 <Input
                                     placeholder="Ex: Kit Natura, Hidratante..."
                                     value={products}
@@ -176,17 +176,17 @@ export function LegacyDebtImportDialog({ open, onClose }: Props) {
                             {/* Values */}
                             <div className="grid grid-cols-2 gap-3">
                                 <div className="space-y-1.5">
-                                    <Label className="text-xs font-bold uppercase">Valor Total da Dívida (R$) *</Label>
+                                    <Label className="text-caption font-semibold ">Valor Total da Dívida (R$) *</Label>
                                     <MoneyInput value={totalDebt} onChange={setTotalDebt} placeholder="300,00" />
                                 </div>
                                 <div className="space-y-1.5">
-                                    <Label className="text-xs font-bold uppercase">Já Pago (R$)</Label>
+                                    <Label className="text-caption font-semibold ">Já Pago (R$)</Label>
                                     <MoneyInput value={alreadyPaid} onChange={setAlreadyPaid} placeholder="100,00" />
                                 </div>
                             </div>
 
                             {remaining > 0 && (
-                                <div className="text-xs font-bold text-primary bg-primary/5 border border-primary/20 rounded-lg px-3 py-2 flex items-center gap-2">
+                                <div className="text-caption font-semibold text-primary bg-primary-soft border border-primary/20 rounded-lg px-3 py-2 flex items-center gap-2">
                                     <DollarSign className="w-3.5 h-3.5" />
                                     Saldo restante: {formatBRL(remaining)}
                                 </div>
@@ -195,7 +195,7 @@ export function LegacyDebtImportDialog({ open, onClose }: Props) {
                             {/* Installments */}
                             <div className="grid grid-cols-2 gap-3">
                                 <div className="space-y-1.5">
-                                    <Label className="text-xs font-bold uppercase">Parcelas Restantes *</Label>
+                                    <Label className="text-caption font-semibold ">Parcelas Restantes *</Label>
                                     <Input
                                         type="number"
                                         min="1"
@@ -205,7 +205,7 @@ export function LegacyDebtImportDialog({ open, onClose }: Props) {
                                     />
                                 </div>
                                 <div className="space-y-1.5">
-                                    <Label className="text-xs font-bold uppercase">Próximo Vencimento *</Label>
+                                    <Label className="text-caption font-semibold ">Próximo Vencimento *</Label>
                                     <Input
                                         type="date"
                                         value={nextDueDate}
@@ -216,7 +216,7 @@ export function LegacyDebtImportDialog({ open, onClose }: Props) {
 
                             {/* Notes */}
                             <div className="space-y-1.5">
-                                <Label className="text-xs font-bold uppercase">Observações</Label>
+                                <Label className="text-caption font-semibold ">Observações</Label>
                                 <Textarea
                                     placeholder="Ex: Venda feita em janeiro, faltam 4 parcelas..."
                                     value={notes}
@@ -227,32 +227,32 @@ export function LegacyDebtImportDialog({ open, onClose }: Props) {
 
                             {/* Preview */}
                             {preview.length > 0 && (
-                                <div className="border rounded-lg overflow-hidden">
+                                <div className="border rounded-2xl overflow-hidden border-border bg-card">
                                     <div className="bg-muted/50 px-3 py-2 border-b">
-                                        <p className="text-xs font-bold uppercase tracking-wider text-muted-foreground flex items-center gap-2">
+                                        <p className="text-caption font-semibold r text-muted-foreground flex items-center gap-2">
                                             <Calendar className="w-3.5 h-3.5" />
                                             Parcelas que serão criadas
                                         </p>
                                     </div>
                                     <div className="divide-y">
                                         {preview.map((inst, i) => (
-                                            <div key={i} className="flex items-center justify-between px-3 py-2 text-xs">
+                                            <div key={i} className="flex items-center justify-between px-3 py-2 text-caption">
                                                 <div className="flex items-center gap-2">
                                                     <span className="font-mono text-muted-foreground w-5">{i + 1}.</span>
                                                     <span>{formatDateBR(inst.dueDate)}</span>
                                                     {inst.vencida && (
-                                                        <span className="text-[10px] font-bold text-red-500 bg-red-500/10 px-2 py-0.5 rounded-full">
+                                                        <span className="text-caption font-semibold text-destructive-text bg-destructive-soft px-2 py-0.5 rounded-full">
                                                             VENCIDA
                                                         </span>
                                                     )}
                                                 </div>
-                                                <span className="font-bold">{formatBRL(inst.amount)}</span>
+                                                <span className="font-semibold">{formatBRL(inst.amount)}</span>
                                             </div>
                                         ))}
                                     </div>
                                 </div>
                             )}
-                            {formError && <p role="alert" className="text-sm text-destructive">{formError}</p>}
+                            {formError && <p role="alert" className="text-sm text-destructive-text">{formError}</p>}
                         </div>
 
                         <DialogFooter>

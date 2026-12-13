@@ -20,8 +20,8 @@ export function AdminLayout() {
                     <div className="flex items-center gap-2">
                         <Shield className="w-6 h-6 text-primary" />
                         <div>
-                            <h1 className="text-lg font-black uppercase tracking-tight">VORA Admin</h1>
-                            <p className="text-[10px] text-muted-foreground uppercase tracking-widest">Painel Administrativo</p>
+                            <h1 className="text-lg font-semibold tracking-tight">VORA Admin</h1>
+                            <p className="text-caption text-muted-foreground st">Painel Administrativo</p>
                         </div>
                     </div>
                 </div>
@@ -47,7 +47,7 @@ export function AdminLayout() {
                 </nav>
 
                 <div className="p-3 border-t space-y-2">
-                    <p className="text-[10px] text-muted-foreground truncate px-3">
+                    <p className="text-caption text-muted-foreground truncate px-3">
                         {user?.email}
                     </p>
                     <Button

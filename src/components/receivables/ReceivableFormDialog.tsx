@@ -93,7 +93,7 @@ export function ReceivableFormDialog({ open, onClose }: Props) {
                         <Label htmlFor="fiado-obs">Observação</Label>
                         <Textarea id="fiado-obs" value={notes} onChange={(e) => setNotes(e.target.value)} rows={2} maxLength={1000} className="resize-none" />
                     </div>
-                    {formError && <p role="alert" className="text-sm text-destructive">{formError}</p>}
+                    {formError && <p role="alert" className="text-sm text-destructive-text">{formError}</p>}
                 </div>
                 <DialogFooter>
                     <Button variant="outline" onClick={onClose} disabled={isSubmitting} className="active:scale-95 transition-transform">Cancelar</Button>

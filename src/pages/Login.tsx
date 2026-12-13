@@ -59,7 +59,7 @@ const Login = () => {
         {/* Login Form */}
         <div className="bg-card p-8 rounded-2xl shadow-lg border border-border space-y-6">
           <div className="space-y-2 text-left">
-            <h2 className="text-2xl font-bold text-foreground">
+            <h2 className="text-2xl font-semibold text-foreground">
               Bem-vindo
             </h2>
             <p className="text-muted-foreground font-light">
@@ -103,7 +103,7 @@ const Login = () => {
               </div>
             </div>
 
-            <Button type="submit" className="w-full h-11 font-bold mt-6" disabled={isLoading}>
+            <Button type="submit" className="w-full h-11 font-semibold mt-6" disabled={isLoading}>
               {isLoading ? (
                 <><Loader2 className="mr-2 h-4 w-4 animate-spin" /> Aguarde...</>
               ) : (

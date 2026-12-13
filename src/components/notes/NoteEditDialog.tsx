@@ -84,14 +84,14 @@ export function NoteEditDialog({ note, onClose }: Props) {
                                 <Input id="nota-prazo" type="date" value={dueOn} onChange={(e) => setDueOn(e.target.value)} />
                             </div>
                         )}
-                        {formError && <p role="alert" className="text-sm text-destructive">{formError}</p>}
+                        {formError && <p role="alert" className="text-sm text-destructive-text">{formError}</p>}
                     </div>
                     <DialogFooter className="gap-2 sm:justify-between">
                         <Button
                             variant="ghost"
                             onClick={() => setConfirmando(true)}
                             disabled={isSubmitting}
-                            className="gap-1.5 text-destructive hover:text-destructive active:scale-95 transition-transform"
+                            className="gap-1.5 text-destructive-text hover:text-destructive-text active:scale-95 transition-transform"
                         >
                             <Trash2 className="h-4 w-4" /> Apagar
                         </Button>

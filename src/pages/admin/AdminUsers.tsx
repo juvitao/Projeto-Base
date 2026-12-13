@@ -98,7 +98,7 @@ export default function AdminUsers() {
         <div className="space-y-6">
             <div className="flex items-center justify-between">
                 <div>
-                    <h1 className="text-3xl font-black uppercase tracking-tight">Vendedoras</h1>
+                    <h1 className="text-3xl font-semibold tracking-tight">Vendedoras</h1>
                     <p className="text-muted-foreground text-sm">{sellers.length} vendedoras cadastradas</p>
                 </div>
                 <Button variant="outline" size="sm" onClick={fetchData} className="gap-1.5">
@@ -123,23 +123,23 @@ export default function AdminUsers() {
                                         {/* Info */}
                                         <div className="flex-1 min-w-0">
                                             <div className="flex items-center gap-2 mb-1">
-                                                <h3 className="font-bold text-sm truncate">
+                                                <h3 className="font-semibold text-sm truncate">
                                                     {seller.business_name || "Sem nome"}
                                                 </h3>
-                                                <Badge variant={seller.is_active ? "default" : "destructive"} className="text-[10px]">
+                                                <Badge variant={seller.is_active ? "default" : "destructive"} className="text-caption">
                                                     {seller.is_active ? "ATIVA" : "INATIVA"}
                                                 </Badge>
-                                                <Badge variant="outline" className="text-[10px]">
+                                                <Badge variant="outline" className="text-caption">
                                                     {seller.plan_name}
                                                 </Badge>
                                             </div>
-                                            <div className="flex gap-4 text-xs text-muted-foreground">
+                                            <div className="flex gap-4 text-caption text-muted-foreground">
                                                 <span>{seller.phone || "Sem telefone"}</span>
                                                 <span>{seller.client_count} clientes</span>
                                                 <span>{seller.sale_count} vendas</span>
                                                 <span>R$ {Number(seller.total_revenue).toLocaleString("pt-BR", { minimumFractionDigits: 2 })}</span>
                                             </div>
-                                            <p className="text-[10px] text-muted-foreground mt-1">
+                                            <p className="text-caption text-muted-foreground mt-1">
                                                 Desde {new Date(seller.created_at).toLocaleDateString("pt-BR")}
                                             </p>
                                         </div>
@@ -150,12 +150,12 @@ export default function AdminUsers() {
                                                 value={currentPlan?.id ?? ""}
                                                 onValueChange={(val) => changePlan(seller.user_id, val)}
                                             >
-                                                <SelectTrigger className="w-[120px] h-8 text-xs">
+                                                <SelectTrigger className="w-[120px] h-8 text-caption">
                                                     <SelectValue placeholder="Plano" />
                                                 </SelectTrigger>
                                                 <SelectContent>
                                                     {plans.map(p => (
-                                                        <SelectItem key={p.id} value={p.id} className="text-xs">
+                                                        <SelectItem key={p.id} value={p.id} className="text-caption">
                                                             {p.name}
                                                         </SelectItem>
                                                     ))}
@@ -165,7 +165,7 @@ export default function AdminUsers() {
                                             <Button
                                                 variant={seller.is_active ? "destructive" : "default"}
                                                 size="sm"
-                                                className="gap-1.5 text-xs h-8"
+                                                className="gap-1.5 text-caption h-8"
                                                 onClick={() => toggleActive(seller.user_id, seller.is_active)}
                                             >
                                                 {seller.is_active ? (

@@ -80,7 +80,7 @@ export function StockAdjustDialog({ item, onClose }: Props) {
                         <Label htmlFor="ajuste-detalhe">Detalhe (opcional)</Label>
                         <Input id="ajuste-detalhe" maxLength={200} placeholder="Ex.: quebrou na entrega" value={detalhe} onChange={(e) => setDetalhe(e.target.value)} />
                     </div>
-                    {formError && <p role="alert" className="text-sm text-destructive">{formError}</p>}
+                    {formError && <p role="alert" className="text-sm text-destructive-text">{formError}</p>}
                 </div>
                 <DialogFooter>
                     <Button variant="outline" onClick={onClose} disabled={adjustStock.isPending} className="active:scale-95 transition-transform">Cancelar</Button>

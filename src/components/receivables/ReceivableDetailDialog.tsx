@@ -77,7 +77,7 @@ export function ReceivableDetailDialog({ receivableId, onClose }: Props) {
 
                 <div className="space-y-1">
                     <div className="flex items-center justify-between gap-3">
-                        <p className="text-3xl font-bold tabular-nums tracking-tight">{formatBRL(aberta ? parcela.balance : parcela.amount_due)}</p>
+                        <p className="text-3xl font-semibold tabular-nums tracking-tight">{formatBRL(aberta ? parcela.balance : parcela.amount_due)}</p>
                         <ReceivableTag parcela={parcela} />
                     </div>
                     <p className="text-sm text-muted-foreground">{prazoDaParcela(parcela)}</p>
@@ -131,10 +131,10 @@ export function ReceivableDetailDialog({ receivableId, onClose }: Props) {
                                     <div key={r.id} className="flex items-center justify-between gap-2 text-sm">
                                         <div>
                                             <p className="font-medium tabular-nums">{formatBRL(r.amount)}</p>
-                                            <p className="text-xs text-muted-foreground">{formatDateBR(r.paid_on)}, {getPaymentLabel(r.payment_method)}</p>
+                                            <p className="text-caption text-muted-foreground">{formatDateBR(r.paid_on)}, {getPaymentLabel(r.payment_method)}</p>
                                         </div>
                                         {parcela.status !== "cancelled" && (
-                                            <Button variant="ghost" size="sm" className="gap-1.5 text-destructive hover:text-destructive active:scale-95 transition-transform" onClick={() => setToReverse(r)} disabled={isReversing}>
+                                            <Button variant="ghost" size="sm" className="gap-1.5 text-destructive-text hover:text-destructive-text active:scale-95 transition-transform" onClick={() => setToReverse(r)} disabled={isReversing}>
                                                 <Undo2 className="h-3.5 w-3.5" /> Estornar
                                             </Button>
                                         )}
@@ -149,7 +149,7 @@ export function ReceivableDetailDialog({ receivableId, onClose }: Props) {
                                 {deferrals.map((a) => (
                                     <div key={a.id} className="text-sm">
                                         <p className="font-medium">De {formatDateBR(a.previous_due_date)} para {formatDateBR(a.new_due_date)}</p>
-                                        <p className="text-xs text-muted-foreground">{a.reason}. Combinado em {formatDateBR(a.created_at)}.</p>
+                                        <p className="text-caption text-muted-foreground">{a.reason}. Combinado em {formatDateBR(a.created_at)}.</p>
                                     </div>
                                 ))}
                             </section>
@@ -158,7 +158,7 @@ export function ReceivableDetailDialog({ receivableId, onClose }: Props) {
                 )}
 
                 {podeExcluir && (
-                    <Button variant="ghost" className="justify-start gap-2 text-destructive hover:text-destructive active:scale-95 transition-transform" onClick={() => setConfirmDelete(true)}>
+                    <Button variant="ghost" className="justify-start gap-2 text-destructive-text hover:text-destructive-text active:scale-95 transition-transform" onClick={() => setConfirmDelete(true)}>
                         <Trash2 className="h-4 w-4" /> Excluir cobrança
                     </Button>
                 )}

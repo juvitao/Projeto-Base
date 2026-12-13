@@ -1,0 +1,36 @@
+import type { LucideIcon } from "lucide-react";
+import { Link } from "react-router-dom";
+
+export interface Atalho {
+    label: string;
+    icon: LucideIcon;
+    /** Rota de destino. Sem ela, o atalho chama `onClick`. */
+    to?: string;
+    onClick?: () => void;
+}
+
+const CLASSE_DO_ITEM =
+    "group flex flex-col items-center gap-2 rounded-2xl py-2 transition-transform duration-150 ease-out active:scale-[0.97] motion-reduce:transform-none focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring";
+
+/** Fileira de 2 a 4 atalhos redondos, sempre com nome. */
+export function QuickActions({ items }: { items: Atalho[] }) {
+    return (
+        <nav aria-label="Atalhos" className="grid max-w-[400px] grid-cols-4 gap-2">
+            {items.map(({ label, icon: Icone, to, onClick }) => {
+                const conteudo = (
+                    <>
+                        <span className="grid size-14 place-items-center rounded-full bg-primary-soft text-primary-soft-foreground transition-colors group-hover:bg-primary group-hover:text-primary-foreground">
+                            <Icone className="size-6" aria-hidden />
+                        </span>
+                        <span className="text-center text-caption font-medium text-foreground">{label}</span>
+                    </>
+                );
+                return to ? (
+                    <Link key={label} to={to} className={CLASSE_DO_ITEM}>{conteudo}</Link>
+                ) : (
+                    <button key={label} type="button" onClick={onClick} className={CLASSE_DO_ITEM}>{conteudo}</button>
+                );
+            })}
+        </nav>
+    );
+}

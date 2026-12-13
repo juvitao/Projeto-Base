@@ -114,7 +114,7 @@ export function ClientFormDialog({ open, onClose, client, initialName, onSaved, 
                 aria-invalid={!!erros[chave]}
                 {...props}
             />
-            {erros[chave] && <p role="alert" className="text-xs text-destructive">{erros[chave]}</p>}
+            {erros[chave] && <p role="alert" className="text-caption text-destructive-text">{erros[chave]}</p>}
         </div>
     );
 
@@ -133,8 +133,8 @@ export function ClientFormDialog({ open, onClose, client, initialName, onSaved, 
                     {campo("phone", "Telefone (WhatsApp)", { type: "tel", inputMode: "tel", placeholder: "(31) 98888-7777", autoComplete: "off" })}
 
                     {repetida && (
-                        <div role="alert" className="rounded-lg border border-destructive/40 bg-destructive/5 p-3 space-y-2">
-                            <p className="text-sm text-destructive">{repetida.message}</p>
+                        <div role="alert" className="rounded-lg border border-destructive/40 bg-destructive-soft p-3 space-y-2">
+                            <p className="text-sm text-destructive-text">{repetida.message}</p>
                             {(offerArchived || !repetida.existente.archived_at) ? (
                                 <Button
                                     type="button"
@@ -175,7 +175,7 @@ export function ClientFormDialog({ open, onClose, client, initialName, onSaved, 
                                     value={dados.notes}
                                     onChange={(e) => mudar("notes", e.target.value)}
                                 />
-                                {erros.notes && <p role="alert" className="text-xs text-destructive">{erros.notes}</p>}
+                                {erros.notes && <p role="alert" className="text-caption text-destructive-text">{erros.notes}</p>}
                             </div>
                         </div>
                     )}

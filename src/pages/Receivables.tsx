@@ -4,6 +4,7 @@ import { ChevronRight, History, Loader2, Plus } from "lucide-react";
 import { prazoDaParcela, tituloDaParcela, useReceivables, type Parcela } from "@/hooks/useReceivables";
 import { formatBRL } from "@/lib/financial-utils";
 import { mensagemDaCliente } from "@/lib/whatsapp";
+import { HeroNumber } from "@/components/shared/HeroNumber";
 import { LoadError } from "@/components/shared/LoadError";
 import { WhatsAppChargeButton } from "@/components/shared/WhatsAppChargeButton";
 import { ReceivableTag } from "@/components/receivables/ReceivableTag";
@@ -90,7 +91,7 @@ const Receivables = () => {
     return (
         <div className="space-y-6">
             <div>
-                <h1 className="text-2xl sm:text-3xl font-black tracking-tight uppercase">Cobranças</h1>
+                <h1 className="text-title">Cobranças</h1>
                 <p className="text-sm text-muted-foreground">Quem te deve, o que está atrasado e o que foi combinado</p>
             </div>
 
@@ -102,31 +103,28 @@ const Receivables = () => {
                 <LoadError what="as cobranças" message={error} onRetry={() => refetch()} />
             ) : (
                 <>
-                    <div className="rounded-xl border p-5">
-                        <p className="text-sm text-muted-foreground">Tenho a receber</p>
-                        <p className="text-4xl font-bold tabular-nums tracking-tight" data-testid="total-a-receber">{formatBRL(grupos.aReceber)}</p>
-                        {grupos.atrasado > 0 && (
-                            <p className="text-sm text-destructive mt-1" data-testid="total-atrasado">
-                                {formatBRL(grupos.atrasado)} atrasado, de {grupos.clientesAtrasadas} {grupos.clientesAtrasadas === 1 ? "cliente" : "clientes"}
-                            </p>
-                        )}
-                    </div>
+                    <HeroNumber
+                        label="Tenho a receber"
+                        value={grupos.aReceber}
+                        support={grupos.atrasado > 0 ? `${formatBRL(grupos.atrasado)} atrasado, de ${grupos.clientesAtrasadas} ${grupos.clientesAtrasadas === 1 ? "cliente" : "clientes"}` : undefined}
+                        data-testid="total-a-receber"
+                    />
 
                     {grupos.devedoras.length > 0 && (
                         <section className="space-y-2" aria-labelledby="quem-deve">
-                            <h2 id="quem-deve" className="text-lg font-bold">Quem está devendo</h2>
-                            <div className="rounded-xl border divide-y">
+                            <h2 id="quem-deve" className="text-section">Quem está devendo</h2>
+                            <div className="rounded-2xl border divide-y border-border bg-card overflow-hidden">
                                 {devedorasVisiveis.map((d) => (
                                     <div key={d.chave} className="flex flex-col sm:flex-row sm:items-center sm:justify-between gap-2 p-3" data-testid="devedora">
                                         <div className="min-w-0">
                                             <p className="font-medium text-sm truncate">{d.nome}</p>
-                                            <p className="text-xs text-muted-foreground">
+                                            <p className="text-caption text-muted-foreground">
                                                 {d.parcelas === 1 ? "1 parcela em aberto" : `${d.parcelas} parcelas em aberto`}
-                                                {d.vencido > 0 && <span className="text-destructive">, {formatBRL(d.vencido)} atrasado</span>}
+                                                {d.vencido > 0 && <span className="text-destructive-text">, {formatBRL(d.vencido)} atrasado</span>}
                                             </p>
                                         </div>
                                         <div className="flex items-start justify-between gap-3 sm:justify-end">
-                                            <p className="text-sm font-bold tabular-nums pt-1.5">{formatBRL(d.emAberto)}</p>
+                                            <p className="text-sm font-semibold tabular-nums pt-1.5">{formatBRL(d.emAberto)}</p>
                                             <WhatsAppChargeButton
                                                 telefone={d.telefone}
                                                 mensagem={mensagemDaCliente({ nome: d.nome, emAberto: d.emAberto, vencido: d.vencido })}
@@ -144,7 +142,7 @@ const Receivables = () => {
                     )}
 
                     <section className="space-y-3" aria-labelledby="parcelas">
-                        <h2 id="parcelas" className="text-lg font-bold">Parcelas</h2>
+                        <h2 id="parcelas" className="text-section">Parcelas</h2>
                         <div className="flex flex-wrap gap-2" role="group" aria-label="Filtrar parcelas">
                             {pilulas.map((p) => (
                                 <button
@@ -152,7 +150,7 @@ const Receivables = () => {
                                     type="button"
                                     aria-pressed={filtro === p.id}
                                     onClick={() => { setFiltroEscolhido(p.id); setMostrando(POR_PAGINA); }}
-                                    className={`h-9 rounded-full border px-3.5 text-sm font-medium transition-transform active:scale-95 ${filtro === p.id ? "bg-primary text-primary-foreground border-primary" : "bg-background hover:bg-muted"}`}
+                                    className={`h-11 rounded-full border px-4 text-sm font-medium whitespace-nowrap transition-transform active:scale-[0.97] ${filtro === p.id ? "bg-foreground text-background border-foreground" : "bg-card border-border hover:bg-muted"}`}
                                 >
                                     {p.rotulo} {grupos.listas[p.id].length}
                                 </button>
@@ -160,29 +158,29 @@ const Receivables = () => {
                         </div>
 
                         {lista.length === 0 ? (
-                            <p className="rounded-xl border p-6 text-center text-sm text-muted-foreground">{vazio[filtro]}</p>
+                            <p className="rounded-2xl border p-6 text-center text-sm text-muted-foreground border-border bg-card">{vazio[filtro]}</p>
                         ) : (
-                            <div className="rounded-xl border divide-y">
+                            <div className="rounded-2xl border divide-y border-border bg-card overflow-hidden">
                                 {lista.slice(0, mostrando).map((p) => (
                                     <button
                                         key={p.id}
                                         type="button"
                                         data-testid="parcela"
                                         onClick={() => setOpenId(p.id)}
-                                        className="w-full flex items-center gap-3 p-3 text-left hover:bg-muted/50 active:bg-muted first:rounded-t-xl last:rounded-b-xl"
+                                        className="w-full flex items-center gap-3 p-3 text-left hover:bg-muted/50 active:bg-muted"
                                     >
                                         <div className="min-w-0 flex-1">
                                             <p className="font-medium text-sm truncate">{p.client_name || "Sem cliente"}</p>
-                                            <p className="text-xs text-muted-foreground truncate">
+                                            <p className="text-caption text-muted-foreground truncate">
                                                 {tituloDaParcela(p)}, {prazoDaParcela(p).toLowerCase()}
                                                 {p.is_deferred && p.last_deferral_reason ? ` (${p.last_deferral_reason})` : ""}
                                             </p>
                                             {p.status === "pending" && p.amount_paid > 0 && (
-                                                <p className="text-xs text-muted-foreground">Recebido {formatBRL(p.amount_paid)} de {formatBRL(p.amount_due)}</p>
+                                                <p className="text-caption text-muted-foreground">Recebido {formatBRL(p.amount_paid)} de {formatBRL(p.amount_due)}</p>
                                             )}
                                         </div>
                                         <div className="text-right shrink-0 space-y-1">
-                                            <p className="text-sm font-bold tabular-nums">{formatBRL(p.status === "pending" ? p.balance : p.amount_due)}</p>
+                                            <p className="text-sm font-semibold tabular-nums">{formatBRL(p.status === "pending" ? p.balance : p.amount_due)}</p>
                                             <ReceivableTag parcela={p} />
                                         </div>
                                         <ChevronRight className="h-4 w-4 text-muted-foreground shrink-0" />

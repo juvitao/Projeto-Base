@@ -92,7 +92,7 @@ const SettingsPage = () => {
     return (
         <div className="mx-auto max-w-2xl space-y-6 pb-20">
             <div>
-                <h1 className="text-2xl font-semibold tracking-tight">Configurações</h1>
+                <h1 className="text-title">Configurações</h1>
                 <p className="text-sm text-muted-foreground">Ficam guardadas na sua conta e valem em qualquer aparelho.</p>
             </div>
 
@@ -126,12 +126,12 @@ const SettingsPage = () => {
                     <div className="space-y-1.5">
                         <Label htmlFor="config-comissao">Comissão padrão (%)</Label>
                         <Input id="config-comissao" inputMode="decimal" placeholder="30" value={form.default_commission} onChange={(e) => mudar("default_commission", e.target.value.replace(/[^\d.,]/g, ""))} maxLength={6} />
-                        <p className="text-xs text-muted-foreground">Usada para sugerir o custo na entrada de produtos em lote.</p>
+                        <p className="text-caption text-muted-foreground">Usada para sugerir o custo na entrada de produtos em lote.</p>
                     </div>
                     <div className="space-y-1.5">
                         <Label htmlFor="config-meta">Meta do mês (R$)</Label>
                         <MoneyInput id="config-meta" value={form.monthly_goal} onChange={(v) => mudar("monthly_goal", v)} />
-                        <p className="text-xs text-muted-foreground">Quanto você quer vender por mês.</p>
+                        <p className="text-caption text-muted-foreground">Quanto você quer vender por mês.</p>
                     </div>
                 </CardContent>
             </Card>
@@ -150,7 +150,7 @@ const SettingsPage = () => {
                         value={form.charge_message_template}
                         onChange={(e) => mudar("charge_message_template", e.target.value)}
                     />
-                    <p className="text-xs text-muted-foreground">
+                    <p className="text-caption text-muted-foreground">
                         É a mensagem do botão de cobrar no WhatsApp. O sistema troca {"{nome}"}, {"{valor}"}, {"{situacao}"} (vence ou venceu) e {"{vencimento}"} pelos dados da parcela. Vazio, vale o texto de exemplo acima.
                     </p>
                     {form.charge_message_template !== "" && (
@@ -161,7 +161,7 @@ const SettingsPage = () => {
                 </CardContent>
             </Card>
 
-            {formError && <p role="alert" className="text-sm text-destructive">{formError}</p>}
+            {formError && <p role="alert" className="text-sm text-destructive-text">{formError}</p>}
             <div className="flex justify-end">
                 <Button onClick={handleSave} disabled={isSaving} className="gap-1.5 active:scale-95 transition-transform">
                     {isSaving && <Loader2 className="h-4 w-4 animate-spin" />}

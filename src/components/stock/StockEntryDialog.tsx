@@ -228,7 +228,7 @@ export function StockEntryDialog({ item, onClose }: Props) {
                         </div>
                     </div>
                     {lucroPorUnidade != null && (
-                        <p className={cn("text-xs", lucroPorUnidade < 0 ? "text-destructive" : "text-muted-foreground")}>
+                        <p className={cn("text-caption", lucroPorUnidade < 0 ? "text-destructive-text" : "text-muted-foreground")}>
                             {lucroPorUnidade < 0
                                 ? `Atenção: você perde ${formatBRL(-lucroPorUnidade)} por unidade com esse preço.`
                                 : `Seu lucro por unidade: ${formatBRL(lucroPorUnidade)}`}
@@ -245,12 +245,12 @@ export function StockEntryDialog({ item, onClose }: Props) {
                         <Input id="entrada-minimo" type="number" inputMode="numeric" min="0" step="1" placeholder="Sem aviso" value={minQuantity} onChange={(e) => setMinQuantity(e.target.value)} />
                     </div>
 
-                    <div className="rounded-lg border p-3 space-y-3">
+                    <div className="rounded-2xl border p-3 space-y-3 border-border bg-card">
                         <label className="flex items-start gap-2.5 cursor-pointer">
                             <Checkbox checked={registrarDespesa} onCheckedChange={(v) => setRegistrarDespesa(v === true)} className="mt-0.5" />
                             <span className="text-sm">
                                 Anotar essa compra como gasto no caixa
-                                {totalDaCompra != null && <span className="block text-xs text-muted-foreground">Total da compra: {formatBRL(totalDaCompra)}</span>}
+                                {totalDaCompra != null && <span className="block text-caption text-muted-foreground">Total da compra: {formatBRL(totalDaCompra)}</span>}
                             </span>
                         </label>
                         {registrarDespesa && (
@@ -266,7 +266,7 @@ export function StockEntryDialog({ item, onClose }: Props) {
                         )}
                     </div>
 
-                    {formError && <p role="alert" className="text-sm text-destructive">{formError}</p>}
+                    {formError && <p role="alert" className="text-sm text-destructive-text">{formError}</p>}
                 </div>
 
                 <DialogFooter>

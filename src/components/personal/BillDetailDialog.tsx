@@ -82,8 +82,8 @@ export function BillDetailDialog({ bill, onClose, onEdit }: Props) {
                         </DialogDescription>
                     </DialogHeader>
                     <div className="space-y-4">
-                        <div className="rounded-xl border p-4">
-                            <p className="text-3xl font-bold tabular-nums tracking-tight">{formatBRL(bill.amount)}</p>
+                        <div className="rounded-2xl border p-4 border-border bg-card">
+                            <p className="text-3xl font-semibold tabular-nums tracking-tight">{formatBRL(bill.amount)}</p>
                             <p className="text-sm text-muted-foreground">
                                 {paga ? `Venceu em ${formatDateBR(bill.due_date)}, paga em ${formatDateBR(bill.paid_at)}` : `Vence em ${formatDateBR(bill.due_date)}`}
                             </p>
@@ -101,7 +101,7 @@ export function BillDetailDialog({ bill, onClose, onEdit }: Props) {
                                     <Label htmlFor="conta-pago-em">Pagou quando</Label>
                                     <Input id="conta-pago-em" type="date" value={paidOn} max={getTodayStringInBrazil()} onChange={(e) => setPaidOn(e.target.value)} />
                                 </div>
-                                {formError && <p role="alert" className="text-sm text-destructive">{formError}</p>}
+                                {formError && <p role="alert" className="text-sm text-destructive-text">{formError}</p>}
                                 <Button onClick={handlePay} disabled={isSubmitting} className="w-full gap-1.5 active:scale-95 transition-transform">
                                     {isSubmitting && <Loader2 className="h-4 w-4 animate-spin" />}
                                     Paguei
@@ -114,7 +114,7 @@ export function BillDetailDialog({ bill, onClose, onEdit }: Props) {
                             variant="ghost"
                             onClick={() => setConfirmando(true)}
                             disabled={isSubmitting}
-                            className="gap-1.5 text-destructive hover:text-destructive active:scale-95 transition-transform"
+                            className="gap-1.5 text-destructive-text hover:text-destructive-text active:scale-95 transition-transform"
                         >
                             <Trash2 className="h-4 w-4" /> Apagar
                         </Button>

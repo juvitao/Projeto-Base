@@ -51,7 +51,7 @@ const PersonalBills = () => {
         <div className="mx-auto max-w-2xl space-y-6">
             <div className="flex flex-wrap items-start justify-between gap-3">
                 <div>
-                    <h1 className="text-2xl font-semibold tracking-tight">Minhas contas</h1>
+                    <h1 className="text-title">Minhas contas</h1>
                     <p className="text-sm text-muted-foreground">Pessoal. Não entra no dinheiro da loja.</p>
                 </div>
                 <Button onClick={() => setJanela({ tipo: "nova" })} className="gap-1.5 active:scale-95 transition-transform">
@@ -71,10 +71,10 @@ const PersonalBills = () => {
                         <div
                             role="status"
                             data-testid="aviso-da-semana"
-                            className={`rounded-xl border p-4 text-sm ${aviso.atrasadas > 0 ? "border-destructive/30 bg-destructive/5" : "bg-muted/40"}`}
+                            className={`rounded-xl border p-4 text-sm ${aviso.atrasadas > 0 ? "border-destructive/30 bg-destructive-soft" : "bg-muted/40"}`}
                         >
                             {aviso.atrasadas > 0 && (
-                                <p className="font-medium text-destructive">
+                                <p className="font-medium text-destructive-text">
                                     {aviso.atrasadas === 1 ? "1 conta atrasada" : `${aviso.atrasadas} contas atrasadas`}, {formatBRL(aviso.totalAtrasado)}
                                 </p>
                             )}
@@ -96,17 +96,17 @@ const PersonalBills = () => {
                         </Button>
                     </div>
 
-                    <div className="rounded-xl border p-5">
-                        <p className="text-sm text-muted-foreground">{noMesCorrente ? "Falta pagar este mês" : `Falta pagar em ${nomeDoMes(mes)}`}</p>
-                        <p className="text-4xl font-bold tabular-nums tracking-tight" data-testid="falta-pagar">{formatBRL(grupos.faltaPagar)}</p>
+                    <div className="space-y-1">
+                        <p className="text-sm font-medium text-muted-foreground">{noMesCorrente ? "Falta pagar este mês" : `Falta pagar em ${nomeDoMes(mes)}`}</p>
+                        <p className="text-hero tabular-nums lg:text-hero-lg" data-testid="falta-pagar">{formatBRL(grupos.faltaPagar)}</p>
                         <p className="mt-1 text-sm text-muted-foreground" data-testid="ja-pagou">Você já pagou {formatBRL(grupos.jaPagou)}</p>
                         {grupos.atrasadoDeAntes > 0 && (
-                            <p className="mt-1 text-sm text-destructive">Mais {formatBRL(grupos.atrasadoDeAntes)} atrasado de meses anteriores</p>
+                            <p className="mt-1 text-sm text-destructive-text">Mais {formatBRL(grupos.atrasadoDeAntes)} atrasado de meses anteriores</p>
                         )}
                     </div>
 
                     {vazio ? (
-                        <div className="space-y-3 rounded-xl border p-8 text-center">
+                        <div className="space-y-3 rounded-2xl border p-8 text-center border-border bg-card">
                             <div>
                                 <p className="font-semibold">{noMesCorrente ? "Nenhuma conta este mês" : `Nenhuma conta em ${nomeDoMes(mes)}`}</p>
                                 <p className="text-sm text-muted-foreground">Anote boleto, luz e cartão para ver o que vence.</p>
@@ -118,7 +118,7 @@ const PersonalBills = () => {
                     ) : (
                         <>
                             {!grupos.temAberta && (
-                                <p className="rounded-xl border p-6 text-center text-sm text-muted-foreground">Tudo pago neste mês.</p>
+                                <p className="rounded-2xl border p-6 text-center text-sm text-muted-foreground border-border bg-card">Tudo pago neste mês.</p>
                             )}
                             <BillsList id="contas-atrasadas" title="Atrasadas" bills={grupos.atrasadas} onOpen={(conta) => setJanela({ tipo: "detalhe", conta })} />
                             <BillsList id="contas-da-semana" title="Esta semana" bills={grupos.estaSemana} onOpen={(conta) => setJanela({ tipo: "detalhe", conta })} />

@@ -28,55 +28,27 @@ export class ErrorBoundary extends Component<Props, State> {
             const isDev = import.meta.env.DEV;
 
             return (
-                <div style={{
-                    display: "flex",
-                    flexDirection: "column",
-                    alignItems: "center",
-                    justifyContent: "center",
-                    height: "100vh",
-                    fontFamily: "system-ui, sans-serif",
-                    padding: "20px",
-                    textAlign: "center",
-                    background: "#fafafa",
-                    color: "#333",
-                }}>
-                    <h2 style={{ fontSize: "1.5rem", marginBottom: "0.5rem" }}>
-                        Ops, algo deu errado!
-                    </h2>
-                    <p style={{ color: "#666", marginBottom: "1.5rem" }}>
-                        Tente recarregar a página. Se o problema persistir, entre em contato com o suporte.
-                    </p>
-                    <button
-                        onClick={() => window.location.reload()}
-                        style={{
-                            padding: "10px 24px",
-                            borderRadius: "8px",
-                            border: "none",
-                            background: "#7c3aed",
-                            color: "white",
-                            cursor: "pointer",
-                            fontSize: "1rem",
-                        }}
-                    >
-                        Recarregar
-                    </button>
-                    {isDev && this.state.error && (
-                        <pre style={{
-                            marginTop: "2rem",
-                            background: "#f8d7da",
-                            padding: "10px",
-                            borderRadius: "5px",
-                            overflow: "auto",
-                            maxWidth: "90vw",
-                            fontSize: "0.8rem",
-                            textAlign: "left",
-                            color: "red",
-                        }}>
-                            {this.state.error.message}
-                            {"\n"}
-                            {this.state.error.stack}
-                        </pre>
-                    )}
+                <div className="grid min-h-dvh place-items-center bg-background px-4 text-center text-foreground">
+                    <div className="w-full max-w-sm space-y-3 rounded-2xl border border-border bg-card px-6 py-8">
+                        <h2 className="text-section">Algo deu errado</h2>
+                        <p className="text-sm text-muted-foreground">
+                            Recarregue a página. Se continuar, avise o suporte.
+                        </p>
+                        <button
+                            type="button"
+                            onClick={() => window.location.reload()}
+                            className="h-12 rounded-full bg-primary px-6 text-base font-semibold text-primary-foreground transition-[transform,opacity] duration-150 hover:opacity-90 active:scale-[0.97]"
+                        >
+                            Recarregar
+                        </button>
+                        {isDev && this.state.error && (
+                            <pre className="max-w-full overflow-auto rounded-lg bg-destructive-soft p-3 text-left text-caption text-destructive-text">
+                                {this.state.error.message}
+                                {"\n"}
+                                {this.state.error.stack}
+                            </pre>
+                        )}
+                    </div>
                 </div>
             );
         }

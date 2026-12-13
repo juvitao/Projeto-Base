@@ -81,11 +81,11 @@ const Notes = () => {
     return (
         <div className="mx-auto max-w-2xl space-y-6">
             <div>
-                <h1 className="text-2xl font-semibold tracking-tight">Anotações</h1>
+                <h1 className="text-title">Anotações</h1>
                 <p className="text-sm text-muted-foreground">O que você não pode esquecer. Só você vê.</p>
             </div>
 
-            <div className="space-y-3 rounded-xl border p-4">
+            <div className="space-y-3 rounded-2xl border p-4 border-border bg-card">
                 <Label htmlFor="nova-anotacao" className="sr-only">Escreva um lembrete</Label>
                 <Textarea
                     id="nova-anotacao"
@@ -105,7 +105,7 @@ const Notes = () => {
                         {tarefa && (
                             <div className="flex items-center gap-2">
                                 <Label htmlFor="nova-prazo" className="text-muted-foreground">Para quando</Label>
-                                <Input id="nova-prazo" type="date" value={dueOn} onChange={(e) => setDueOn(e.target.value)} className="h-9 w-auto" />
+                                <Input id="nova-prazo" type="date" value={dueOn} onChange={(e) => setDueOn(e.target.value)} className="w-auto" />
                             </div>
                         )}
                     </div>
@@ -114,7 +114,7 @@ const Notes = () => {
                         Guardar
                     </Button>
                 </div>
-                {formError && <p role="alert" className="text-sm text-destructive">{formError}</p>}
+                {formError && <p role="alert" className="text-sm text-destructive-text">{formError}</p>}
             </div>
 
             {isLoading ? (
@@ -124,7 +124,7 @@ const Notes = () => {
             ) : error ? (
                 <LoadError what="as anotações" message={error} onRetry={refetch} />
             ) : notes.length === 0 ? (
-                <div className="rounded-xl border p-8 text-center">
+                <div className="rounded-2xl border p-8 text-center border-border bg-card">
                     <p className="font-semibold">Nada anotado</p>
                     <p className="text-sm text-muted-foreground">Use para lembrar encomenda, recado de cliente, o que comprar.</p>
                 </div>
@@ -132,14 +132,14 @@ const Notes = () => {
                 <>
                     {grupos.aFazer.length > 0 && (
                         <section className="space-y-2" aria-labelledby="a-fazer">
-                            <h2 id="a-fazer" className="text-lg font-bold">A fazer</h2>
-                            <div className="divide-y rounded-xl border">{grupos.aFazer.map(linha)}</div>
+                            <h2 id="a-fazer" className="text-section">A fazer</h2>
+                            <div className="divide-y rounded-2xl border border-border bg-card overflow-hidden">{grupos.aFazer.map(linha)}</div>
                         </section>
                     )}
                     {grupos.anotacoes.length > 0 && (
                         <section className="space-y-2" aria-labelledby="anotacoes">
-                            <h2 id="anotacoes" className="text-lg font-bold">Anotações</h2>
-                            <div className="divide-y rounded-xl border">{grupos.anotacoes.map(linha)}</div>
+                            <h2 id="anotacoes" className="text-section">Anotações</h2>
+                            <div className="divide-y rounded-2xl border border-border bg-card overflow-hidden">{grupos.anotacoes.map(linha)}</div>
                         </section>
                     )}
                     {grupos.feitas.length > 0 && (
@@ -154,7 +154,7 @@ const Notes = () => {
                                 <ChevronDown className={`h-4 w-4 transition-transform ${feitasAbertas ? "rotate-180" : ""}`} />
                                 Feitas ({grupos.feitas.length})
                             </Button>
-                            {feitasAbertas && <div className="divide-y rounded-xl border">{grupos.feitas.map(linha)}</div>}
+                            {feitasAbertas && <div className="divide-y rounded-2xl border border-border bg-card overflow-hidden">{grupos.feitas.map(linha)}</div>}
                         </section>
                     )}
                 </>

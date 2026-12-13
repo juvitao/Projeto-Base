@@ -1,24 +1,24 @@
-import { useLocation } from "react-router-dom";
-import { useEffect } from "react";
+import { Link } from "react-router-dom";
+import { Compass } from "lucide-react";
+import { Button } from "@/components/ui/button";
+import { EmptyState } from "@/components/shared/EmptyState";
 
-const NotFound = () => {
-  const location = useLocation();
-
-  useEffect(() => {
-    console.error("404 Error: User attempted to access non-existent route:", location.pathname);
-  }, [location.pathname]);
-
-  return (
-    <div className="flex min-h-screen items-center justify-center bg-muted">
-      <div className="text-center">
-        <h1 className="mb-4 text-4xl font-bold">404</h1>
-        <p className="mb-4 text-xl text-muted-foreground">Oops! Page not found</p>
-        <a href="/" className="text-primary underline hover:text-primary/90">
-          Return to Home
-        </a>
-      </div>
+/** Endereço que não existe: explica e leva de volta ao Início. */
+const NotFound = () => (
+  <div className="grid min-h-dvh place-items-center bg-background px-4">
+    <div className="w-full max-w-sm rounded-2xl border border-border bg-card">
+      <EmptyState
+        icon={Compass}
+        title="Essa página não existe"
+        text="O endereço pode ter mudado ou foi digitado errado."
+        action={
+          <Button asChild>
+            <Link to="/">Voltar para o Início</Link>
+          </Button>
+        }
+      />
     </div>
-  );
-};
+  </div>
+);
 
 export default NotFound;

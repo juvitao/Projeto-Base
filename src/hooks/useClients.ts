@@ -177,8 +177,12 @@ export function useSaveClient() {
             if (error) throw await comDonaDoTelefone(error, dados.phone);
             return data;
         },
-        // Devolve a promessa: quem salvou só segue depois de a lista estar atualizada
-        onSuccess: () => cache.invalidateQueries({ queryKey: chaveClientes(user?.id) }),
+        // Devolve a promessa: quem salvou só segue depois de a lista estar atualizada.
+        // O Início também é avisado: ele troca o convite de "primeira cliente" pelo resumo.
+        onSuccess: () => {
+            cache.invalidateQueries({ queryKey: ["inicio"] });
+            return cache.invalidateQueries({ queryKey: chaveClientes(user?.id) });
+        },
     });
 
     return { saveClient: mutacao.mutateAsync, isSaving: mutacao.isPending };
@@ -237,7 +241,10 @@ export function useImportClients() {
             return total;
         },
         // Um lote pode ter entrado antes de outro falhar: a lista se atualiza nos dois casos
-        onSettled: () => cache.invalidateQueries({ queryKey: chaveClientes(user?.id) }),
+        onSettled: () => {
+            cache.invalidateQueries({ queryKey: ["inicio"] });
+            return cache.invalidateQueries({ queryKey: chaveClientes(user?.id) });
+        },
     });
 
     return { importClients: mutacao.mutateAsync, isImporting: mutacao.isPending };

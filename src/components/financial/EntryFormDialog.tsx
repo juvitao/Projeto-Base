@@ -152,8 +152,8 @@ export function EntryFormDialog({ open, onClose, onSave, type, editData }: Props
                                 </SelectContent>
                             </Select>
                             {feePercent > 0 && numericAmount > 0 && (
-                                <p className="text-xs text-muted-foreground">
-                                    Taxa: {feePercent}% → Líquido: <span className="font-semibold text-emerald-500">{formatBRL(netAmount)}</span>
+                                <p className="text-caption text-muted-foreground">
+                                    Taxa: {feePercent}% → Líquido: <span className="font-semibold text-primary">{formatBRL(netAmount)}</span>
                                 </p>
                             )}
                         </div>
@@ -179,7 +179,7 @@ export function EntryFormDialog({ open, onClose, onSave, type, editData }: Props
                             rows={2}
                         />
                     </div>
-                    {formError && <p role="alert" className="text-sm text-destructive">{formError}</p>}
+                    {formError && <p role="alert" className="text-sm text-destructive-text">{formError}</p>}
                 </div>
 
                 <DialogFooter>

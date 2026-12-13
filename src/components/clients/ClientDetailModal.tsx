@@ -172,7 +172,7 @@ export function ClientDetailModal({ client, onClose, onOpenOther }: ClientDetail
                                 <Button
                                     variant="ghost"
                                     size="sm"
-                                    className="h-8 gap-1.5 active:scale-95 transition-transform"
+                                    className="gap-1.5 active:scale-95 transition-transform"
                                     onClick={handleSaveNotes}
                                     disabled={isSavingNotes || !anotacaoMudou || notes.length > 2000}
                                 >
@@ -183,12 +183,12 @@ export function ClientDetailModal({ client, onClose, onOpenOther }: ClientDetail
                             <Textarea
                                 aria-label="Anotações da cliente"
                                 placeholder="Preferências, recados, o que ela gosta"
-                                className="min-h-[80px] text-sm resize-none"
+                                className="resize-none"
                                 value={notes}
                                 onChange={(e) => setNotes(e.target.value)}
                             />
                             {notes.length > 2000 && (
-                                <p role="alert" className="mt-1 text-xs text-destructive">Anotação longa demais: o limite é 2.000 letras.</p>
+                                <p role="alert" className="mt-1 text-caption text-destructive-text">Anotação longa demais: o limite é 2.000 letras.</p>
                             )}
                         </section>
 
@@ -213,14 +213,14 @@ export function ClientDetailModal({ client, onClose, onOpenOther }: ClientDetail
                                             {sales.map((sale) => {
                                                 const cancelada = sale.status === "cancelled";
                                                 return (
-                                                    <div key={sale.id} className="border rounded-xl p-3 space-y-2">
+                                                    <div key={sale.id} className="border rounded-2xl p-3 space-y-2 border-border bg-card">
                                                         <div className="flex items-center justify-between gap-2">
                                                             <div className="flex flex-wrap items-center gap-2">
                                                                 <span className="text-sm font-medium">{formatDateBR(sale.sale_day)}</span>
-                                                                <Badge variant="outline" className="text-xs">
+                                                                <Badge variant="outline" className="text-caption">
                                                                     {PAYMENT_LABELS[sale.payment_method] ?? sale.payment_method}
                                                                 </Badge>
-                                                                {cancelada && <Badge variant="secondary" className="text-xs">Cancelada</Badge>}
+                                                                {cancelada && <Badge variant="secondary" className="text-caption">Cancelada</Badge>}
                                                             </div>
                                                             <span className={`text-sm font-semibold tabular-nums ${cancelada ? "line-through text-muted-foreground" : ""}`}>
                                                                 {formatBRL(sale.total_amount)}
@@ -229,7 +229,7 @@ export function ClientDetailModal({ client, onClose, onOpenOther }: ClientDetail
                                                         {sale.items.length > 0 && (
                                                             <div className="space-y-0.5">
                                                                 {sale.items.map((item, idx) => (
-                                                                    <div key={idx} className="flex justify-between text-xs text-muted-foreground">
+                                                                    <div key={idx} className="flex justify-between text-caption text-muted-foreground">
                                                                         <span>{item.quantity}× {item.name}</span>
                                                                         <span className="tabular-nums">{formatBRL(item.quantity * item.unit_price)}</span>
                                                                     </div>
@@ -237,7 +237,7 @@ export function ClientDetailModal({ client, onClose, onOpenOther }: ClientDetail
                                                             </div>
                                                         )}
                                                         {sale.notes && (
-                                                            <p className="text-xs text-muted-foreground border-t pt-2">Observação: {sale.notes}</p>
+                                                            <p className="text-caption text-muted-foreground border-t pt-2">Observação: {sale.notes}</p>
                                                         )}
                                                     </div>
                                                 );
@@ -259,11 +259,11 @@ export function ClientDetailModal({ client, onClose, onOpenOther }: ClientDetail
                                                         key={recv.id}
                                                         type="button"
                                                         onClick={() => setOpenReceivableId(recv.id)}
-                                                        className="w-full flex items-center justify-between gap-3 border rounded-lg px-3 py-2 text-left hover:bg-muted/50 active:bg-muted"
+                                                        className="w-full flex items-center justify-between gap-3 border rounded-2xl px-3 py-2 text-left hover:bg-muted/50 active:bg-muted border-border bg-card"
                                                     >
                                                         <div className="min-w-0">
                                                             <p className="text-sm font-medium">{tituloDaParcela(recv)}</p>
-                                                            <p className="text-xs text-muted-foreground">
+                                                            <p className="text-caption text-muted-foreground">
                                                                 {prazoDaParcela(recv)}
                                                                 {recv.deferral_count > 0 && `, adiada ${recv.deferral_count} ${recv.deferral_count === 1 ? "vez" : "vezes"}`}
                                                             </p>
@@ -271,7 +271,7 @@ export function ClientDetailModal({ client, onClose, onOpenOther }: ClientDetail
                                                         <div className="text-right shrink-0 space-y-1">
                                                             <p className="text-sm font-semibold tabular-nums">{formatBRL(recv.amount_due)}</p>
                                                             {recv.status === "pending" && recv.amount_paid > 0 && (
-                                                                <p className="text-xs text-muted-foreground tabular-nums">Falta {formatBRL(recv.balance)}</p>
+                                                                <p className="text-caption text-muted-foreground tabular-nums">Falta {formatBRL(recv.balance)}</p>
                                                             )}
                                                             <ReceivableTag parcela={recv} />
                                                         </div>
@@ -299,7 +299,7 @@ export function ClientDetailModal({ client, onClose, onOpenOther }: ClientDetail
                         ) : (
                             <Button
                                 variant="ghost"
-                                className="gap-2 text-destructive hover:text-destructive active:scale-95 transition-transform"
+                                className="gap-2 text-destructive-text hover:text-destructive-text active:scale-95 transition-transform"
                                 onClick={() => setConfirmArchiveOpen(true)}
                                 disabled={isArchiving}
                             >
@@ -338,9 +338,9 @@ export function ClientDetailModal({ client, onClose, onOpenOther }: ClientDetail
 
 function Numero({ rotulo, valor, alerta }: { rotulo: string; valor: string; alerta?: boolean }) {
     return (
-        <div className="border rounded-lg p-2.5">
-            <p className="text-xs text-muted-foreground">{rotulo}</p>
-            <p className={`text-base font-semibold tabular-nums mt-0.5 flex items-center gap-1 ${alerta ? "text-destructive" : "text-foreground"}`}>
+        <div className="border rounded-2xl p-2.5 border-border bg-card">
+            <p className="text-caption text-muted-foreground">{rotulo}</p>
+            <p className={`text-base font-semibold tabular-nums mt-0.5 flex items-center gap-1 ${alerta ? "text-destructive-text" : "text-foreground"}`}>
                 {alerta && <AlertCircle className="w-4 h-4" />}
                 {valor}
             </p>

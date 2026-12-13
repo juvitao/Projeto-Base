@@ -32,8 +32,8 @@ export function BillsList({ id, title, bills, onOpen }: Props) {
 
     return (
         <section className="space-y-2" aria-labelledby={id}>
-            <h2 id={id} className="text-lg font-bold">{title}</h2>
-            <div className="divide-y rounded-xl border">
+            <h2 id={id} className="text-section">{title}</h2>
+            <div className="divide-y rounded-2xl border border-border bg-card overflow-hidden">
                 {bills.map((conta) => {
                     const situacao = situacaoDaConta(conta, hoje);
                     return (
@@ -42,21 +42,21 @@ export function BillsList({ id, title, bills, onOpen }: Props) {
                             type="button"
                             data-testid="conta-pessoal"
                             onClick={() => onOpen(conta)}
-                            className="flex w-full items-center gap-3 p-3 text-left first:rounded-t-xl last:rounded-b-xl hover:bg-muted/50 active:bg-muted"
+                            className="flex w-full items-center gap-3 p-3 text-left hover:bg-muted/50 active:bg-muted"
                         >
                             <div className="min-w-0 flex-1">
                                 <p className="truncate text-sm font-medium">{conta.description}</p>
-                                <p className="truncate text-xs text-muted-foreground">{prazoDaConta(conta, hoje)}</p>
+                                <p className="truncate text-caption text-muted-foreground">{prazoDaConta(conta, hoje)}</p>
                             </div>
                             <div className="shrink-0 space-y-1 text-right">
-                                <p className="text-sm font-bold tabular-nums">{formatBRL(conta.amount)}</p>
+                                <p className="text-sm font-semibold tabular-nums">{formatBRL(conta.amount)}</p>
                                 {situacao === "atrasada" && (
-                                    <span className="inline-flex h-6 items-center gap-1 whitespace-nowrap rounded-full bg-destructive/10 px-2.5 text-xs font-medium text-destructive">
+                                    <span className="inline-flex h-6 items-center gap-1 whitespace-nowrap rounded-full bg-destructive-soft px-2.5 text-caption font-medium text-destructive-text">
                                         <AlertCircle className="h-3.5 w-3.5" /> Atrasada
                                     </span>
                                 )}
                                 {situacao === "paga" && (
-                                    <span className="inline-flex h-6 items-center gap-1 whitespace-nowrap rounded-full bg-primary/10 px-2.5 text-xs font-medium text-primary">
+                                    <span className="inline-flex h-6 items-center gap-1 whitespace-nowrap rounded-full bg-primary-soft px-2.5 text-caption font-medium text-primary">
                                         <Check className="h-3.5 w-3.5" /> Paga
                                     </span>
                                 )}

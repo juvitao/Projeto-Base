@@ -88,7 +88,7 @@ export function BillFormDialog({ bill, onClose }: Props) {
                             <Label htmlFor="conta-mensal">Repete todo mês</Label>
                         </div>
                         {mensal && (
-                            <p className="text-xs text-muted-foreground">Quando você marcar esta como paga, a do mês seguinte aparece sozinha, no mesmo dia.</p>
+                            <p className="text-caption text-muted-foreground">Quando você marcar esta como paga, a do mês seguinte aparece sozinha, no mesmo dia.</p>
                         )}
                     </div>
                     <Button
@@ -121,7 +121,7 @@ export function BillFormDialog({ bill, onClose }: Props) {
                             </div>
                         </>
                     )}
-                    {formError && <p role="alert" className="text-sm text-destructive">{formError}</p>}
+                    {formError && <p role="alert" className="text-sm text-destructive-text">{formError}</p>}
                 </div>
                 <DialogFooter>
                     <Button variant="outline" onClick={onClose} disabled={isSubmitting} className="active:scale-95 transition-transform">Cancelar</Button>

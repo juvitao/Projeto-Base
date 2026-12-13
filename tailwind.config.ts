@@ -4,17 +4,15 @@ export default {
   darkMode: ["class"],
   content: ["./pages/**/*.{ts,tsx}", "./components/**/*.{ts,tsx}", "./app/**/*.{ts,tsx}", "./src/**/*.{ts,tsx}"],
   prefix: "",
+  future: { hoverOnlyWhenSupported: true },
   theme: {
     container: {
       center: true,
-      padding: "2rem",
-      screens: {
-        "2xl": "1400px",
-      },
+      padding: { DEFAULT: "1rem", lg: "2rem" },
     },
     extend: {
       fontFamily: {
-        sans: ['Inter Tight', 'sans-serif'],
+        sans: ['Geist', 'system-ui', 'sans-serif'],
       },
       colors: {
         border: "hsl(var(--border))",
@@ -25,6 +23,8 @@ export default {
         primary: {
           DEFAULT: "hsl(var(--primary))",
           foreground: "hsl(var(--primary-foreground))",
+          soft: "hsl(var(--primary-soft))",
+          "soft-foreground": "hsl(var(--primary-soft-foreground))",
         },
         secondary: {
           DEFAULT: "hsl(var(--secondary))",
@@ -33,6 +33,8 @@ export default {
         destructive: {
           DEFAULT: "hsl(var(--destructive))",
           foreground: "hsl(var(--destructive-foreground))",
+          text: "hsl(var(--destructive-text))",
+          soft: "hsl(var(--destructive-soft))",
         },
         muted: {
           DEFAULT: "hsl(var(--muted))",
@@ -60,21 +62,21 @@ export default {
           border: "hsl(var(--sidebar-border))",
           ring: "hsl(var(--sidebar-ring))",
         },
-        success: {
-          DEFAULT: "hsl(var(--success))",
-          foreground: "hsl(var(--success-foreground))",
-          light: "hsl(var(--success-light))",
-        },
-        cost: {
-          DEFAULT: "hsl(var(--cost))",
-          foreground: "hsl(var(--cost-foreground))",
-          light: "hsl(var(--cost-light))",
-        },
         warning: {
           DEFAULT: "hsl(var(--warning))",
-          foreground: "hsl(var(--warning-foreground))",
-          light: "hsl(var(--warning-light))",
+          soft: "hsl(var(--warning-soft))",
         },
+      },
+      boxShadow: {
+        float: "var(--shadow-float)",
+        sheet: "var(--shadow-sheet)",
+      },
+      fontSize: {
+        hero: ["2.125rem", { lineHeight: "2.5rem", letterSpacing: "-0.03em", fontWeight: "600" }],
+        "hero-lg": ["2.5rem", { lineHeight: "2.75rem", letterSpacing: "-0.03em", fontWeight: "600" }],
+        title: ["1.375rem", { lineHeight: "1.75rem", letterSpacing: "-0.02em", fontWeight: "600" }],
+        section: ["1.0625rem", { lineHeight: "1.5rem", letterSpacing: "-0.01em", fontWeight: "600" }],
+        caption: ["0.8125rem", { lineHeight: "1.125rem" }],
       },
       borderRadius: {
         lg: "var(--radius)",
@@ -114,9 +116,9 @@ export default {
         },
       },
       animation: {
-        "accordion-down": "accordion-down 0.6s cubic-bezier(0.16, 1, 0.3, 1)",
-        "accordion-up": "accordion-up 0.5s cubic-bezier(0.16, 1, 0.3, 1)",
-        "fade-in-up": "fade-in-up 0.5s cubic-bezier(0.16, 1, 0.3, 1) 0.1s both",
+        "accordion-down": "accordion-down 0.2s ease-out",
+        "accordion-up": "accordion-up 0.2s ease-out",
+        "fade-in-up": "fade-in-up 0.24s cubic-bezier(0.32, 0.72, 0, 1) both",
       },
     },
   },

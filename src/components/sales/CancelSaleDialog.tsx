@@ -61,11 +61,11 @@ export function CancelSaleDialog({ sale, isCancelling, onClose, onConfirm }: Pro
                         <div className="space-y-2">
                             <Label className="text-sm font-medium">Ela já pagou {formatBRL(sale.received)}. Você devolveu o dinheiro?</Label>
                             <RadioGroup value={devolveu} onValueChange={setDevolveu} className="gap-2">
-                                <label className="flex items-start gap-2 text-sm cursor-pointer rounded-lg border p-2.5 hover:bg-muted/50 active:bg-muted transition-transform">
+                                <label className="flex items-start gap-2 text-sm cursor-pointer rounded-2xl border p-2.5 hover:bg-muted/50 active:bg-muted transition-transform border-border bg-card">
                                     <RadioGroupItem value="sim" className="mt-0.5" />
                                     <span>Devolvi. Lança {formatBRL(sale.received)} como saída no caixa de hoje.</span>
                                 </label>
-                                <label className="flex items-start gap-2 text-sm cursor-pointer rounded-lg border p-2.5 hover:bg-muted/50 active:bg-muted transition-transform">
+                                <label className="flex items-start gap-2 text-sm cursor-pointer rounded-2xl border p-2.5 hover:bg-muted/50 active:bg-muted transition-transform border-border bg-card">
                                     <RadioGroupItem value="nao" className="mt-0.5" />
                                     <span>Não devolvi. O dinheiro continua no caixa.</span>
                                 </label>
@@ -83,7 +83,7 @@ export function CancelSaleDialog({ sale, isCancelling, onClose, onConfirm }: Pro
                             maxLength={200}
                             className="resize-none"
                         />
-                        {formError && <p role="alert" className="text-xs text-destructive">{formError}</p>}
+                        {formError && <p role="alert" className="text-caption text-destructive-text">{formError}</p>}
                     </div>
                 </div>
 

@@ -58,7 +58,7 @@ export function PostponeDialog({ parcela, onClose }: Props) {
     };
 
     const pilula = (ativa: boolean) =>
-        `h-9 rounded-full border px-3.5 text-sm font-medium transition-transform active:scale-95 ${ativa ? "bg-primary text-primary-foreground border-primary" : "bg-background hover:bg-muted"}`;
+        `h-11 rounded-full border px-4 text-sm font-medium whitespace-nowrap transition-transform active:scale-[0.97] ${ativa ? "bg-foreground text-background border-foreground" : "bg-card border-border hover:bg-muted"}`;
 
     return (
         <Dialog open onOpenChange={(aberto) => !aberto && !isSaving && onClose()}>
@@ -98,7 +98,7 @@ export function PostponeDialog({ parcela, onClose }: Props) {
                         <Label htmlFor="adiar-motivo">O que vocês combinaram</Label>
                         <Textarea id="adiar-motivo" placeholder="Ex.: ela recebe dia 20" value={reason} onChange={(e) => setReason(e.target.value)} rows={2} maxLength={200} className="resize-none" />
                     </div>
-                    {formError && <p role="alert" className="text-sm text-destructive">{formError}</p>}
+                    {formError && <p role="alert" className="text-sm text-destructive-text">{formError}</p>}
                 </div>
                 <DialogFooter>
                     <Button variant="outline" onClick={onClose} disabled={isSaving} className="active:scale-95 transition-transform">Voltar</Button>

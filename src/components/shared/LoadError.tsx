@@ -1,4 +1,4 @@
-import { AlertTriangle, RotateCw } from "lucide-react";
+import { AlertTriangle } from "lucide-react";
 import { Button } from "@/components/ui/button";
 
 interface Props {
@@ -11,20 +11,18 @@ interface Props {
 }
 
 /** Aviso de leitura que falhou. Aparece no lugar dos números, para zero nunca passar por dado real. */
-export function LoadError({ message, onRetry, what = "os dados", className = "" }: Props) {
+export function LoadError({ message, onRetry, what, className = "" }: Props) {
     return (
         <div
             role="alert"
-            className={`flex flex-col items-center justify-center gap-3 rounded-xl border border-destructive/30 bg-destructive/5 px-4 py-8 text-center ${className}`}
+            className={`flex flex-col items-center justify-center gap-2 rounded-2xl border border-border bg-card px-6 py-8 text-center ${className}`}
         >
-            <AlertTriangle className="h-6 w-6 text-destructive" />
-            <div className="space-y-1">
-                <p className="text-sm font-semibold">Não foi possível carregar {what}</p>
-                <p className="text-sm text-muted-foreground">{message}</p>
-            </div>
-            <Button variant="outline" size="sm" className="gap-1.5 active:scale-95 transition-transform" onClick={onRetry}>
-                <RotateCw className="h-3.5 w-3.5" /> Tentar de novo
-            </Button>
+            <span className="grid size-14 place-items-center rounded-full bg-destructive-soft text-destructive-text">
+                <AlertTriangle className="size-6" aria-hidden />
+            </span>
+            <p className="text-section">{what ? `Não consegui carregar ${what}.` : "Não consegui carregar."}</p>
+            <p className="text-sm text-muted-foreground">{message}</p>
+            <Button variant="link" size="sm" onClick={onRetry}>Tentar de novo</Button>
         </div>
     );
 }

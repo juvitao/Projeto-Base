@@ -79,7 +79,7 @@ export function PhotoCaptureStep({ isAnalyzing, onAnalyze }: Props) {
     return (
         <div className="space-y-4">
             <div className="bg-muted/30 border rounded-lg p-4 space-y-3">
-                <Label className="text-xs font-bold uppercase tracking-wider text-muted-foreground">
+                <Label className="text-caption font-semibold r text-muted-foreground">
                     Tirar/enviar foto
                 </Label>
                 <p className="text-sm text-muted-foreground">

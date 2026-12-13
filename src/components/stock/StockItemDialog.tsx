@@ -47,7 +47,7 @@ export function StockItemDialog({ item, onClose, onAction }: Props) {
                     <Button variant="link" className={acaoDeTexto} onClick={() => onAction("ajuste")}>Ajustar quantidade</Button>
                     <Button variant="link" className={acaoDeTexto} onClick={() => onAction("editar")}>Editar preços e avisos</Button>
                     <Button variant="link" className={acaoDeTexto} onClick={() => onAction("historico")}>Ver movimentações</Button>
-                    <Button variant="link" className={`${acaoDeTexto} text-destructive`} onClick={() => onAction("arquivar")}>Arquivar produto</Button>
+                    <Button variant="link" className={`${acaoDeTexto} text-destructive-text`} onClick={() => onAction("arquivar")}>Arquivar produto</Button>
                 </div>
             </DialogContent>
         </Dialog>

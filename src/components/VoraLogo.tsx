@@ -53,7 +53,7 @@ export function VoraLogo({ className, size = "md", withText = true }: VoraLogoPr
 
             {withText && (
                 <span className={cn(
-                    "font-black tracking-[0.2em] uppercase text-foreground",
+                    "font-semibold text-foreground",
                     size === "sm" ? "text-lg" : size === "md" ? "text-xl" : "text-3xl"
                 )}>
                     Vora

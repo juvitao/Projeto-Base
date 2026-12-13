@@ -66,15 +66,15 @@ const EntradaPorFoto = () => {
     return (
         <div className="space-y-6 max-w-5xl mx-auto px-4 pb-20">
             <div className="flex items-center gap-3">
-                <Button variant="ghost" size="icon" onClick={handleBack} aria-label="Voltar">
+                <Button variant="ghost" size="icon" className="shrink-0" onClick={handleBack} aria-label="Voltar">
                     <ArrowLeft className="h-5 w-5" />
                 </Button>
                 <div className="space-y-0.5">
-                    <h1 className="text-xl sm:text-2xl font-black tracking-tight uppercase flex items-center gap-2">
+                    <h1 className="text-title flex items-center gap-2">
                         <Package className="w-6 h-6 text-primary" />
                         Entrada em massa
                     </h1>
-                    <p className="text-muted-foreground text-xs">
+                    <p className="text-muted-foreground text-caption">
                         {phase === "choosing"
                             ? "Tire uma foto dos produtos ou importe uma planilha"
                             : "Revise, defina precos e adicione tudo de uma vez"}

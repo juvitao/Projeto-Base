@@ -135,12 +135,12 @@ export function BulkInventoryReview({ initialItems, onCancel, onConfirm, isCommi
         <div className="space-y-4">
             {/* Header — defaults globais */}
             <div className="bg-muted/30 border rounded-lg p-4 space-y-3">
-                <Label className="text-xs font-bold uppercase tracking-wider text-muted-foreground">
+                <Label className="text-caption font-semibold r text-muted-foreground">
                     Aplicar em todos os produtos
                 </Label>
                 <div className="grid grid-cols-1 sm:grid-cols-[1fr_1fr_auto] gap-3 items-end">
                     <div className="space-y-1">
-                        <Label className="text-xs">Preco de venda padrao (R$)</Label>
+                        <Label className="text-caption">Preco de venda padrao (R$)</Label>
                         <Input
                             type="number"
                             step="0.01"
@@ -151,7 +151,7 @@ export function BulkInventoryReview({ initialItems, onCancel, onConfirm, isCommi
                         />
                     </div>
                     <div className="space-y-1">
-                        <Label className="text-xs">Comissao padrao (%)</Label>
+                        <Label className="text-caption">Comissao padrao (%)</Label>
                         <Input
                             type="number"
                             step="1"
@@ -165,13 +165,13 @@ export function BulkInventoryReview({ initialItems, onCancel, onConfirm, isCommi
                         Aplicar a todos
                     </Button>
                 </div>
-                <p className="text-[11px] text-muted-foreground">
+                <p className="text-caption text-muted-foreground">
                     Voce pode sobrescrever preco/comissao linha a linha na tabela abaixo.
                 </p>
             </div>
 
             {/* Tabela editavel */}
-            <div className="border rounded-lg overflow-x-auto">
+            <div className="border rounded-2xl overflow-x-auto border-border bg-card">
                 <Table>
                     <TableHeader>
                         <TableRow>
@@ -198,8 +198,8 @@ export function BulkInventoryReview({ initialItems, onCancel, onConfirm, isCommi
                                 <TableRow
                                     key={idx}
                                     className={cn(
-                                        rowError && "bg-destructive/5",
-                                        lowConfidence && !rowError && "bg-amber-500/5"
+                                        rowError && "bg-destructive-soft",
+                                        lowConfidence && !rowError && "bg-warning-soft"
                                     )}
                                 >
                                     {/* Marca */}
@@ -218,7 +218,6 @@ export function BulkInventoryReview({ initialItems, onCancel, onConfirm, isCommi
                                             value={it.product_name}
                                             onChange={(e) => updateItem(idx, { product_name: e.target.value, master_product_id: undefined })}
                                             placeholder="Nome do produto"
-                                            className="h-9"
                                         />
                                     </TableCell>
                                     {/* Quantidade */}
@@ -228,7 +227,6 @@ export function BulkInventoryReview({ initialItems, onCancel, onConfirm, isCommi
                                             min="1"
                                             value={it.quantity}
                                             onChange={(e) => updateItem(idx, { quantity: parseInt(e.target.value) || 0 })}
-                                            className="h-9"
                                         />
                                     </TableCell>
                                     {/* Preco venda */}
@@ -246,7 +244,6 @@ export function BulkInventoryReview({ initialItems, onCancel, onConfirm, isCommi
                                                 });
                                             }}
                                             placeholder="0,00"
-                                            className="h-9"
                                         />
                                     </TableCell>
                                     {/* Comissao */}
@@ -261,7 +258,6 @@ export function BulkInventoryReview({ initialItems, onCancel, onConfirm, isCommi
                                                 const comm = parseFloat(e.target.value) || 0;
                                                 updateItem(idx, { cost_price: calcCost(it.sale_price, comm) });
                                             }}
-                                            className="h-9"
                                         />
                                     </TableCell>
                                     {/* Validade */}
@@ -275,7 +271,6 @@ export function BulkInventoryReview({ initialItems, onCancel, onConfirm, isCommi
                                                 if (val.length > 2) val = val.substring(0, 2) + "/" + val.substring(2, 6);
                                                 updateItem(idx, { expiration_date: val || null });
                                             }}
-                                            className="h-9"
                                         />
                                     </TableCell>
                                     {/* Acoes */}
@@ -286,7 +281,7 @@ export function BulkInventoryReview({ initialItems, onCancel, onConfirm, isCommi
                                             onClick={() => removeItem(idx)}
                                             aria-label="Remover linha"
                                         >
-                                            <Trash2 className="h-4 w-4 text-destructive" />
+                                            <Trash2 className="h-4 w-4 text-destructive-text" />
                                         </Button>
                                     </TableCell>
                                 </TableRow>
@@ -310,7 +305,7 @@ export function BulkInventoryReview({ initialItems, onCancel, onConfirm, isCommi
                 </Button>
 
                 {Object.keys(invalidRows).length > 0 && (
-                    <div className="flex items-center gap-2 text-xs text-destructive">
+                    <div className="flex items-center gap-2 text-caption text-destructive-text">
                         <AlertTriangle className="h-4 w-4" />
                         {Object.keys(invalidRows).length} linha(s) com erro
                     </div>
@@ -318,11 +313,11 @@ export function BulkInventoryReview({ initialItems, onCancel, onConfirm, isCommi
             </div>
 
             {/* A compra em lote só vira gasto no caixa se ela pedir */}
-            <label className="flex items-start gap-2.5 rounded-lg border p-3 cursor-pointer">
+            <label className="flex items-start gap-2.5 rounded-2xl border p-3 cursor-pointer border-border bg-card">
                 <Checkbox checked={registrarDespesa} onCheckedChange={(v) => setRegistrarDespesa(v === true)} className="mt-0.5" />
                 <span className="text-sm">
                     Lançar essa compra no caixa como gasto
-                    <span className="block text-xs text-muted-foreground">
+                    <span className="block text-caption text-muted-foreground">
                         Total da compra pelo custo: {formatBRL(totalDaCompra)}. Entra no caixa de hoje, um gasto por produto.
                     </span>
                 </span>
@@ -368,7 +363,7 @@ function BrandCombobox({ value, label, brands, onSelect, onCreate }: BrandCombob
                 <Button
                     variant="outline"
                     role="combobox"
-                    className="w-full justify-between font-normal h-9 truncate"
+                    className="w-full justify-between font-normal truncate"
                 >
                     <span className="truncate">{label || "Selecionar marca..."}</span>
                     <ChevronsUpDown className="h-3 w-3 opacity-50 shrink-0" />

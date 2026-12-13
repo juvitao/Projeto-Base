@@ -59,26 +59,26 @@ export default function AdminDashboard() {
     }
 
     const kpis = [
-        { label: "Total Vendedoras", value: stats?.totalSellers ?? 0, icon: Users, color: "text-blue-500" },
-        { label: "Ativas", value: stats?.activeSellers ?? 0, icon: Activity, color: "text-emerald-500" },
+        { label: "Total Vendedoras", value: stats?.totalSellers ?? 0, icon: Users, color: "text-muted-foreground" },
+        { label: "Ativas", value: stats?.activeSellers ?? 0, icon: Activity, color: "text-primary" },
         {
             label: "MRR Estimado",
             value: `R$ ${((stats?.planBreakdown?.["Pro"] ?? 0) * 29.90 + (stats?.planBreakdown?.["Elite"] ?? 0) * 59.90).toFixed(2)}`,
             icon: TrendingUp,
-            color: "text-amber-500"
+            color: "text-warning"
         },
         {
             label: "Volume Total Vendas",
             value: `R$ ${(stats?.totalRevenue ?? 0).toLocaleString("pt-BR", { minimumFractionDigits: 2 })}`,
             icon: CreditCard,
-            color: "text-purple-500"
+            color: "text-muted-foreground"
         },
     ];
 
     return (
         <div className="space-y-8">
             <div>
-                <h1 className="text-3xl font-black uppercase tracking-tight">Dashboard Admin</h1>
+                <h1 className="text-3xl font-semibold tracking-tight">Dashboard Admin</h1>
                 <p className="text-muted-foreground text-sm">Visão global da plataforma VORA</p>
             </div>
 
@@ -87,13 +87,13 @@ export default function AdminDashboard() {
                 {kpis.map(kpi => (
                     <Card key={kpi.label}>
                         <CardHeader className="flex flex-row items-center justify-between pb-2">
-                            <CardTitle className="text-xs font-bold uppercase tracking-wider text-muted-foreground">
+                            <CardTitle className="text-caption font-semibold r text-muted-foreground">
                                 {kpi.label}
                             </CardTitle>
                             <kpi.icon className={`w-4 h-4 ${kpi.color}`} />
                         </CardHeader>
                         <CardContent>
-                            <p className="text-2xl font-black">{kpi.value}</p>
+                            <p className="text-2xl font-semibold">{kpi.value}</p>
                         </CardContent>
                     </Card>
                 ))}
@@ -102,7 +102,7 @@ export default function AdminDashboard() {
             {/* Plan Breakdown */}
             <Card>
                 <CardHeader>
-                    <CardTitle className="text-sm font-bold uppercase tracking-wider">Distribuição por Plano</CardTitle>
+                    <CardTitle className="text-sm font-semibold r">Distribuição por Plano</CardTitle>
                 </CardHeader>
                 <CardContent>
                     <div className="space-y-3">
@@ -110,12 +110,12 @@ export default function AdminDashboard() {
                             <div key={plan} className="flex items-center justify-between">
                                 <div className="flex items-center gap-2">
                                     <div className={`w-3 h-3 rounded-full ${
-                                        plan === "Elite" ? "bg-amber-500" :
-                                        plan === "Pro" ? "bg-blue-500" : "bg-zinc-400"
+                                        plan === "Elite" ? "bg-warning" :
+                                        plan === "Pro" ? "bg-muted-foreground" : "bg-zinc-400"
                                     }`} />
                                     <span className="text-sm font-medium">{plan}</span>
                                 </div>
-                                <span className="text-sm font-bold">{count} vendedora{count !== 1 ? "s" : ""}</span>
+                                <span className="text-sm font-semibold">{count} vendedora{count !== 1 ? "s" : ""}</span>
                             </div>
                         ))}
                         {Object.keys(stats?.planBreakdown ?? {}).length === 0 && (

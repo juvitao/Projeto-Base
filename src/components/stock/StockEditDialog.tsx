@@ -77,13 +77,13 @@ export function StockEditDialog({ item, onClose }: Props) {
                     <div className="space-y-1.5">
                         <Label htmlFor="editar-minimo">Avisar quando tiver esta quantidade ou menos</Label>
                         <Input id="editar-minimo" type="number" inputMode="numeric" min="0" step="1" value={minQuantity} onChange={(e) => setMinQuantity(e.target.value)} />
-                        <p className="text-xs text-muted-foreground">Zero desliga o aviso.</p>
+                        <p className="text-caption text-muted-foreground">Zero desliga o aviso.</p>
                     </div>
                     <div className="space-y-1.5">
                         <Label htmlFor="editar-validade">Validade</Label>
                         <MonthYearInput id="editar-validade" value={expiresMonth} onChange={setExpiresMonth} />
                     </div>
-                    {formError && <p role="alert" className="text-sm text-destructive">{formError}</p>}
+                    {formError && <p role="alert" className="text-sm text-destructive-text">{formError}</p>}
                 </div>
                 <DialogFooter>
                     <Button variant="outline" onClick={onClose} disabled={updateItem.isPending} className="active:scale-95 transition-transform">Cancelar</Button>

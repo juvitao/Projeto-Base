@@ -55,7 +55,7 @@ export default function AdminPlans() {
     return (
         <div className="space-y-6">
             <div>
-                <h1 className="text-3xl font-black uppercase tracking-tight">Planos</h1>
+                <h1 className="text-3xl font-semibold tracking-tight">Planos</h1>
                 <p className="text-muted-foreground text-sm">
                     Configuração dos planos de assinatura da plataforma
                 </p>
@@ -68,34 +68,34 @@ export default function AdminPlans() {
                         <Card
                             key={plan.id}
                             className={`relative overflow-hidden ${
-                                isElite ? "border-amber-500/50 shadow-lg shadow-amber-500/10" : ""
+                                isElite ? "border-warning shadow-lg shadow-amber-500/10" : ""
                             }`}
                         >
                             {isElite && (
-                                <div className="absolute top-0 right-0 bg-amber-500 text-white text-[10px] font-bold px-3 py-1 rounded-bl-lg flex items-center gap-1">
+                                <div className="absolute top-0 right-0 bg-warning text-white text-caption font-semibold px-3 py-1 rounded-bl-lg flex items-center gap-1">
                                     <Sparkles className="w-3 h-3" /> PREMIUM
                                 </div>
                             )}
                             <CardHeader className="pb-2">
-                                <CardTitle className="text-xl font-black uppercase tracking-tight">
+                                <CardTitle className="text-xl font-semibold tracking-tight">
                                     {plan.name}
                                 </CardTitle>
                                 <div className="flex items-baseline gap-1 mt-1">
-                                    <span className="text-3xl font-black">
+                                    <span className="text-3xl font-semibold">
                                         {plan.price === 0 ? "Grátis" : `R$ ${plan.price.toFixed(2)}`}
                                     </span>
                                     {plan.price > 0 && (
-                                        <span className="text-xs text-muted-foreground">/mês</span>
+                                        <span className="text-caption text-muted-foreground">/mês</span>
                                     )}
                                 </div>
                             </CardHeader>
                             <CardContent className="space-y-4">
                                 <div className="flex items-center gap-2">
-                                    <Badge variant="outline" className="text-xs">
+                                    <Badge variant="outline" className="text-caption">
                                         {plan.max_clients === null ? "∞ clientes" : `${plan.max_clients} clientes`}
                                     </Badge>
                                     {plan.has_ai_access && (
-                                        <Badge className="bg-amber-500 text-white text-xs gap-1">
+                                        <Badge className="bg-warning text-white text-caption gap-1">
                                             <Sparkles className="w-3 h-3" /> IA
                                         </Badge>
                                     )}
@@ -107,14 +107,14 @@ export default function AdminPlans() {
                                         return (
                                             <div
                                                 key={key}
-                                                className={`flex items-center gap-2 text-xs ${
+                                                className={`flex items-center gap-2 text-caption ${
                                                     enabled ? "text-foreground" : "text-muted-foreground/40 line-through"
                                                 }`}
                                             >
                                                 {enabled ? (
-                                                    <Check className="w-3.5 h-3.5 text-emerald-500 shrink-0" />
+                                                    <Check className="w-3.5 h-3.5 text-primary shrink-0" />
                                                 ) : (
-                                                    <X className="w-3.5 h-3.5 text-red-400/40 shrink-0" />
+                                                    <X className="w-3.5 h-3.5 text-destructive-text shrink-0" />
                                                 )}
                                                 {FEATURE_LABELS[key]}
                                             </div>

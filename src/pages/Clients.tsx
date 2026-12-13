@@ -70,7 +70,7 @@ const Clients = () => {
     <div className="space-y-5 max-w-3xl mx-auto px-4 pb-20">
       <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-4">
         <div>
-          <h1 className="text-2xl font-semibold tracking-tight">Clientes</h1>
+          <h1 className="text-title">Clientes</h1>
           <p className="text-muted-foreground text-sm">
             {grupos.todas.length === 1 ? "1 cliente cadastrada" : `${grupos.todas.length} clientes cadastradas`}
           </p>
@@ -168,7 +168,7 @@ const Clients = () => {
                     {client.open_balance > 0 ? `Deve ${formatBRL(client.open_balance)}` : "Em dia"}
                   </span>
                   {client.overdue_balance > 0 && (
-                    <span className="inline-flex h-6 items-center gap-1 rounded-full px-2.5 text-xs font-medium bg-destructive/10 text-destructive">
+                    <span className="inline-flex h-6 items-center gap-1 rounded-full px-2.5 text-caption font-medium bg-destructive-soft text-destructive-text">
                       <AlertCircle className="w-3.5 h-3.5" /> Atrasado {formatBRL(client.overdue_balance)}
                     </span>
                   )}

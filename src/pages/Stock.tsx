@@ -77,7 +77,7 @@ const Stock = () => {
     return (
         <div className="space-y-6">
             <div className="flex flex-wrap items-center justify-between gap-3">
-                <h1 className="text-2xl font-semibold tracking-tight">Estoque</h1>
+                <h1 className="text-title">Estoque</h1>
                 <Button onClick={() => setNovaEntrada(true)} className="gap-2 active:scale-95 transition-transform">
                     <Plus className="h-4 w-4" /> Entrada de produto
                 </Button>
@@ -90,7 +90,7 @@ const Stock = () => {
                     <Loader2 className="h-6 w-6 animate-spin text-muted-foreground" />
                 </div>
             ) : grupos.todos.length === 0 ? (
-                <div className="rounded-xl border p-8 text-center space-y-1">
+                <div className="rounded-2xl border p-8 text-center space-y-1 border-border bg-card">
                     <p className="font-medium">Seu estoque está vazio</p>
                     <p className="text-sm text-muted-foreground">Registre o que você comprou para vender.</p>
                 </div>
@@ -114,7 +114,7 @@ const Stock = () => {
                                 type="button"
                                 aria-pressed={filtro === p.id}
                                 onClick={() => setFiltro(p.id)}
-                                className={`h-9 rounded-full border px-3.5 text-sm font-medium transition-transform active:scale-95 ${filtro === p.id ? "bg-primary text-primary-foreground border-primary" : "bg-background hover:bg-muted"}`}
+                                className={`h-11 rounded-full border px-4 text-sm font-medium whitespace-nowrap transition-transform active:scale-[0.97] ${filtro === p.id ? "bg-foreground text-background border-foreground" : "bg-card border-border hover:bg-muted"}`}
                             >
                                 {p.rotulo} {grupos[p.id].length}
                             </button>
@@ -122,9 +122,9 @@ const Stock = () => {
                     </div>
 
                     {lista.length === 0 ? (
-                        <p className="rounded-xl border p-6 text-center text-sm text-muted-foreground">{VAZIO[filtro]}</p>
+                        <p className="rounded-2xl border p-6 text-center text-sm text-muted-foreground border-border bg-card">{VAZIO[filtro]}</p>
                     ) : (
-                        <ul className="rounded-xl border divide-y">
+                        <ul className="rounded-2xl border divide-y border-border bg-card overflow-hidden">
                             {lista.map((i) => (
                                 <li key={i.id}>
                                     <button
@@ -135,12 +135,12 @@ const Stock = () => {
                                     >
                                         <div className="min-w-0 flex-1 space-y-1">
                                             <p className="font-medium text-sm truncate">{i.product_name}</p>
-                                            <p className="text-xs text-muted-foreground truncate">{i.brand_name ?? "Sem marca"}</p>
+                                            <p className="text-caption text-muted-foreground truncate">{i.brand_name ?? "Sem marca"}</p>
                                             <StockTags item={i} />
                                         </div>
                                         <div className="shrink-0 text-right">
                                             <p className="text-sm font-semibold tabular-nums">{i.quantity === 1 ? "1 unidade" : `${i.quantity} unidades`}</p>
-                                            <p className="text-xs text-muted-foreground tabular-nums">{formatBRL(i.sale_price)}</p>
+                                            <p className="text-caption text-muted-foreground tabular-nums">{formatBRL(i.sale_price)}</p>
                                         </div>
                                         <ChevronRight className="h-4 w-4 shrink-0 text-muted-foreground" />
                                     </button>

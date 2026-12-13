@@ -47,7 +47,7 @@ export function NoteItem({ note, onToggle, onOpen }: Props) {
                 className={`min-w-0 flex-1 py-3 pr-3 text-left hover:bg-muted/50 active:bg-muted ${onToggle ? "pl-1" : "pl-3"}`}
             >
                 <p className={`truncate text-sm font-medium ${feito ? "text-muted-foreground line-through" : ""}`}>{primeiraLinha}</p>
-                <p className={`text-xs ${quando?.atrasado ? "text-destructive" : "text-muted-foreground"}`}>
+                <p className={`text-caption ${quando?.atrasado ? "text-destructive-text" : "text-muted-foreground"}`}>
                     {feito
                         ? `Feito em ${formatDateBR(note.done_at)}`
                         : quando?.texto ?? `Anotado em ${formatDateBR(note.created_at)}`}

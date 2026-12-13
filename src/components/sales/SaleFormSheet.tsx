@@ -235,7 +235,7 @@ export function SaleFormSheet({ open, onClose }: Props) {
             <Sheet open={open} onOpenChange={(v) => !v && onClose()}>
                 <SheetContent className="w-full sm:max-w-lg p-0 flex flex-col overflow-hidden">
                     <SheetHeader className="px-5 py-4 border-b bg-muted/30">
-                        <SheetTitle className="flex items-center gap-2.5 text-lg font-black uppercase tracking-tight">
+                        <SheetTitle className="flex items-center gap-2.5 text-lg font-semibold tracking-tight">
                             <ShoppingCart className="h-5 w-5 text-primary" /> Nova Venda
                         </SheetTitle>
                     </SheetHeader>
@@ -251,7 +251,7 @@ export function SaleFormSheet({ open, onClose }: Props) {
 
                             {/* ==================== CARRINHO ==================== */}
                             <section className="space-y-3">
-                                <Label className="text-sm font-bold">Produtos</Label>
+                                <Label className="text-sm font-semibold">Produtos</Label>
                                 {inventoryError && <LoadError what="o estoque" message={inventoryError} onRetry={refetchInventory} />}
 
                                 {cartItems.map((item) => (
@@ -261,36 +261,33 @@ export function SaleFormSheet({ open, onClose }: Props) {
                                                 placeholder="Nome do produto"
                                                 value={item.name}
                                                 onChange={(e) => updateCartItem(item.id, "name", e.target.value)}
-                                                className="text-sm h-9"
                                             />
                                             <div className="grid grid-cols-3 gap-2">
                                                 <div>
-                                                    <Label className="text-xs text-muted-foreground">Qtd</Label>
+                                                    <Label className="text-caption text-muted-foreground">Qtd</Label>
                                                     <Input
                                                         type="number"
                                                         min="1"
                                                         value={item.quantity}
                                                         onChange={(e) => updateCartItem(item.id, "quantity", parseInt(e.target.value) || 1)}
-                                                        className="h-8 text-sm"
                                                     />
                                                 </div>
                                                 <div>
-                                                    <Label className="text-xs text-muted-foreground">Valor Un.</Label>
+                                                    <Label className="text-caption text-muted-foreground">Valor Un.</Label>
                                                     <MoneyInput
                                                         value={item.unit_price || null}
                                                         onChange={(v) => updateCartItem(item.id, "unit_price", v ?? 0)}
-                                                        className="h-8 text-sm"
                                                     />
                                                 </div>
                                                 <div>
-                                                    <Label className="text-xs text-muted-foreground">Subtotal</Label>
-                                                    <div className="h-8 flex items-center text-sm font-medium text-emerald-500">
+                                                    <Label className="text-caption text-muted-foreground">Subtotal</Label>
+                                                    <div className="flex h-12 items-center text-base font-medium tabular-nums">
                                                         {formatBRL(item.quantity * item.unit_price)}
                                                     </div>
                                                 </div>
                                             </div>
                                         </div>
-                                        <Button variant="ghost" size="icon" className="h-8 w-8 text-destructive shrink-0 mt-1 active:scale-90 transition-transform" title="Tirar da venda" onClick={() => removeCartItem(item.id)}>
+                                        <Button variant="ghost" size="icon" className="h-8 w-8 text-destructive-text shrink-0 mt-1 active:scale-90 transition-transform" title="Tirar da venda" onClick={() => removeCartItem(item.id)}>
                                             <Trash2 className="h-3.5 w-3.5" />
                                         </Button>
                                     </div>
@@ -303,30 +300,30 @@ export function SaleFormSheet({ open, onClose }: Props) {
                                         placeholder="Buscar no seu estoque..."
                                         value={productQuery}
                                         onChange={(e) => setProductQuery(e.target.value)}
-                                        className="text-sm pl-9 h-10 rounded-xl bg-muted/30 border-border/50 focus:bg-background transition-colors"
+                                        className="pl-9"
                                     />
                                     {productQuery.length >= 2 && (
                                         <div className="absolute z-50 top-full left-0 right-0 mt-1.5 bg-popover border border-border/50 rounded-xl shadow-xl max-h-52 overflow-auto p-1 flex flex-col">
                                             {filteredInventory.map((inv) => (
                                                 <button
                                                     key={inv.id}
-                                                    className="w-full text-left px-3 py-2.5 hover:bg-primary/5 rounded-lg text-sm transition-colors flex items-center justify-between gap-2"
+                                                    className="w-full text-left px-3 py-2.5 hover:bg-primary-soft rounded-lg text-sm transition-colors flex items-center justify-between gap-2"
                                                     onClick={() => addCartItem(inv)}
                                                 >
                                                     <div className="min-w-0">
                                                         <span className="font-medium block truncate">{inv.product_name}</span>
-                                                        <span className="text-[10px] text-muted-foreground">
+                                                        <span className="text-caption text-muted-foreground">
                                                             {inv.brand_name}
                                                         </span>
                                                     </div>
                                                     <div className="text-right shrink-0">
-                                                        <span className="text-xs font-bold text-emerald-500 block">{formatBRL(inv.sale_price)}</span>
-                                                        <span className="text-[10px] text-muted-foreground">{inv.quantity} disp.</span>
+                                                        <span className="text-caption font-semibold text-primary block">{formatBRL(inv.sale_price)}</span>
+                                                        <span className="text-caption text-muted-foreground">{inv.quantity} disp.</span>
                                                     </div>
                                                 </button>
                                             ))}
                                             <button
-                                                className={`w-full text-left px-3 py-2.5 hover:bg-primary/10 rounded-lg text-sm transition-colors flex items-center gap-2 font-medium text-primary ${filteredInventory.length > 0 ? "border-t border-border/50 mt-1 pt-2.5 rounded-t-none" : ""}`}
+                                                className={`w-full text-left px-3 py-2.5 hover:bg-primary-soft rounded-lg text-sm transition-colors flex items-center gap-2 font-medium text-primary ${filteredInventory.length > 0 ? "border-t border-border/50 mt-1 pt-2.5 rounded-t-none" : ""}`}
                                                 onClick={() => {
                                                     setCartItems((prev) => [
                                                         ...prev,
@@ -360,11 +357,11 @@ export function SaleFormSheet({ open, onClose }: Props) {
                                 </div>
                                 <div className="flex items-center gap-2">
                                     <Label className="text-sm text-muted-foreground shrink-0">Desconto</Label>
-                                    <MoneyInput value={discount} onChange={setDiscount} className="h-8 text-sm w-28 ml-auto" />
+                                    <MoneyInput value={discount} onChange={setDiscount} className="w-28 ml-auto" />
                                 </div>
-                                <div className="flex justify-between text-lg font-bold">
+                                <div className="flex justify-between text-lg font-semibold">
                                     <span>Total</span>
-                                    <span className="text-emerald-500">{formatBRL(total)}</span>
+                                    <span className="text-primary">{formatBRL(total)}</span>
                                 </div>
                             </section>
 
@@ -372,16 +369,16 @@ export function SaleFormSheet({ open, onClose }: Props) {
 
                             {/* ==================== PAGAMENTO ==================== */}
                             <section className="space-y-3">
-                                <Label className="text-sm font-bold">Pagamento</Label>
+                                <Label className="text-sm font-semibold">Pagamento</Label>
                                 <div className="grid grid-cols-2 gap-3">
                                     <div className="space-y-1">
-                                        <Label className="text-xs text-muted-foreground">Data da Venda</Label>
-                                        <Input type="date" value={saleDate} onChange={(e) => setSaleDate(e.target.value)} className="h-9 text-sm" />
+                                        <Label className="text-caption text-muted-foreground">Data da Venda</Label>
+                                        <Input type="date" value={saleDate} onChange={(e) => setSaleDate(e.target.value)} />
                                     </div>
                                     <div className="space-y-1">
-                                        <Label className="text-xs text-muted-foreground">Método</Label>
+                                        <Label className="text-caption text-muted-foreground">Método</Label>
                                         <Select value={paymentMethod} onValueChange={setPaymentMethod}>
-                                            <SelectTrigger className="h-9 text-sm">
+                                            <SelectTrigger>
                                                 <SelectValue />
                                             </SelectTrigger>
                                             <SelectContent>
@@ -396,39 +393,37 @@ export function SaleFormSheet({ open, onClose }: Props) {
                                 {/* Fiado: entrada e parcelas */}
                                 {paymentMethod === "fiado" && (
                                     <div className="space-y-3 bg-muted/30 p-3 rounded-lg">
-                                        <p className="text-xs font-semibold text-yellow-500">Fiado parcelado</p>
+                                        <p className="text-caption font-semibold text-warning">Fiado parcelado</p>
                                         <div className="grid grid-cols-3 gap-2">
                                             <div className="space-y-1">
-                                                <Label className="text-xs">Parcelas</Label>
+                                                <Label className="text-caption">Parcelas</Label>
                                                 <Input
                                                     type="number"
                                                     min="1"
                                                     max="24"
                                                     value={numInstallments}
                                                     onChange={(e) => setNumInstallments(parseInt(e.target.value) || 1)}
-                                                    className="h-8 text-sm"
                                                 />
                                             </div>
                                             <div className="space-y-1">
-                                                <Label className="text-xs">Entrada</Label>
-                                                <MoneyInput value={downPayment} onChange={setDownPayment} className="h-8 text-sm" />
+                                                <Label className="text-caption">Entrada</Label>
+                                                <MoneyInput value={downPayment} onChange={setDownPayment} />
                                             </div>
                                             <div className="space-y-1">
-                                                <Label className="text-xs">1ª Parcela</Label>
+                                                <Label className="text-caption">1ª Parcela</Label>
                                                 <Input
                                                     type="date"
                                                     value={firstInstallmentDate}
                                                     onChange={(e) => setFirstInstallmentDate(e.target.value)}
-                                                    className="h-8 text-sm"
                                                 />
                                             </div>
                                         </div>
 
                                         {downPaymentNum > 0 && (
                                             <div className="space-y-1">
-                                                <Label className="text-xs">Como ela pagou a entrada</Label>
+                                                <Label className="text-caption">Como ela pagou a entrada</Label>
                                                 <Select value={downPaymentMethod} onValueChange={setDownPaymentMethod}>
-                                                    <SelectTrigger className="h-8 text-sm" aria-label="Forma de pagamento da entrada">
+                                                    <SelectTrigger aria-label="Forma de pagamento da entrada">
                                                         <SelectValue />
                                                     </SelectTrigger>
                                                     <SelectContent>
@@ -440,22 +435,22 @@ export function SaleFormSheet({ open, onClose }: Props) {
                                             </div>
                                         )}
                                         {downPaymentNum >= total && total > 0 && (
-                                            <p role="alert" className="text-xs text-destructive">A entrada precisa ser menor que o total da venda.</p>
+                                            <p role="alert" className="text-caption text-destructive-text">A entrada precisa ser menor que o total da venda.</p>
                                         )}
 
                                         {/* Installments list */}
                                         {installments.length > 0 && (
                                             <div className="space-y-2 mt-2">
-                                                <p className="text-xs text-muted-foreground">Cronograma de Parcelas</p>
+                                                <p className="text-caption text-muted-foreground">Cronograma de Parcelas</p>
                                                 {downPaymentNum > 0 && (
-                                                    <div className="flex justify-between text-xs bg-emerald-500/10 px-2 py-1.5 rounded">
-                                                        <span className="text-emerald-400">Entrada</span>
+                                                    <div className="flex justify-between text-caption bg-primary-soft px-2 py-1.5 rounded">
+                                                        <span className="text-primary">Entrada</span>
                                                         <span className="font-medium">{formatBRL(downPaymentNum)}</span>
                                                     </div>
                                                 )}
                                                 {installments.map((inst, i) => (
                                                     <div key={i} className="flex items-center gap-2">
-                                                        <span className="text-xs text-muted-foreground w-8 shrink-0">{i + 1}ª</span>
+                                                        <span className="text-caption text-muted-foreground w-8 shrink-0">{i + 1}ª</span>
                                                         <Input
                                                             type="date"
                                                             value={inst.due_date}
@@ -464,7 +459,7 @@ export function SaleFormSheet({ open, onClose }: Props) {
                                                                 updated[i] = { ...updated[i], due_date: e.target.value };
                                                                 setInstallments(updated);
                                                             }}
-                                                            className="h-7 text-xs flex-1"
+                                                            className="flex-1"
                                                         />
                                                         <MoneyInput
                                                             value={inst.amount}
@@ -473,16 +468,16 @@ export function SaleFormSheet({ open, onClose }: Props) {
                                                                 updated[i] = { ...updated[i], amount: v ?? 0 };
                                                                 setInstallments(updated);
                                                             }}
-                                                            className="h-7 text-xs w-24"
+                                                            className="w-24"
                                                         />
                                                     </div>
                                                 ))}
-                                                <div className={`text-xs font-semibold flex justify-between pt-1 border-t ${installmentsMatch ? "text-emerald-500" : "text-red-500"}`}>
+                                                <div className={`text-caption font-semibold flex justify-between pt-1 border-t ${installmentsMatch ? "text-primary" : "text-destructive-text"}`}>
                                                     <span>Entrada mais parcelas</span>
                                                     <span>{formatBRL(installmentsTotal)}</span>
                                                 </div>
                                                 {!installmentsMatch && (
-                                                    <p className="text-xs text-red-500">A entrada mais as parcelas não fecham com o total da venda ({formatBRL(total)}).</p>
+                                                    <p className="text-caption text-destructive-text">A entrada mais as parcelas não fecham com o total da venda ({formatBRL(total)}).</p>
                                                 )}
                                             </div>
                                         )}
@@ -490,7 +485,7 @@ export function SaleFormSheet({ open, onClose }: Props) {
                                 )}
 
                                 <div className="space-y-1">
-                                    <Label htmlFor="venda-observacao" className="text-xs text-muted-foreground">Observação</Label>
+                                    <Label htmlFor="venda-observacao" className="text-caption text-muted-foreground">Observação</Label>
                                     <Textarea
                                         id="venda-observacao"
                                         placeholder="Ex.: entregar sábado"
@@ -498,7 +493,7 @@ export function SaleFormSheet({ open, onClose }: Props) {
                                         onChange={(e) => setNotes(e.target.value)}
                                         rows={2}
                                         maxLength={500}
-                                        className="text-sm resize-none"
+                                        className="resize-none"
                                     />
                                 </div>
                             </section>
@@ -508,7 +503,7 @@ export function SaleFormSheet({ open, onClose }: Props) {
                     {/* Footer */}
                     <div className="border-t p-4 space-y-2">
                         <Button
-                            className="w-full h-11 font-bold"
+                            className="w-full h-11 font-semibold"
                             onClick={handleSubmit}
                             disabled={!canSubmit || isSubmitting}
                         >
@@ -518,9 +513,9 @@ export function SaleFormSheet({ open, onClose }: Props) {
                                 <>Finalizar Venda · {formatBRL(total)}</>
                             )}
                         </Button>
-                        {formError && <p role="alert" className="text-center text-xs text-destructive">{formError}</p>}
+                        {formError && <p role="alert" className="text-center text-caption text-destructive-text">{formError}</p>}
                         {!installmentsMatch && paymentMethod === "fiado" && (
-                            <p className="text-center text-xs text-red-500">Ajuste as parcelas para fechar com o total</p>
+                            <p className="text-center text-caption text-destructive-text">Ajuste as parcelas para fechar com o total</p>
                         )}
                     </div>
                 </SheetContent>

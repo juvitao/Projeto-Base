@@ -94,7 +94,7 @@ export function ReceivePaymentDialog({ parcela, onClose }: Props) {
                             <Input id="recebi-dia" type="date" value={paidOn} max={getTodayStringInBrazil()} onChange={(e) => setPaidOn(e.target.value)} />
                         </div>
                     </div>
-                    {formError && <p role="alert" className="text-sm text-destructive">{formError}</p>}
+                    {formError && <p role="alert" className="text-sm text-destructive-text">{formError}</p>}
                 </div>
                 <DialogFooter>
                     <Button variant="outline" onClick={onClose} disabled={isSaving} className="active:scale-95 transition-transform">Voltar</Button>

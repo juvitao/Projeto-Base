@@ -22,7 +22,7 @@ export function WhatsAppChargeButton({ telefone, mensagem, rotulo = "Cobrar no W
                 <Button variant={variant} size={size} className={`gap-1.5 ${className}`} disabled>
                     <MessageCircle className="h-4 w-4" /> {rotulo}
                 </Button>
-                <p className="text-xs text-muted-foreground">Sem telefone válido no cadastro.</p>
+                <p className="text-caption text-muted-foreground">Sem telefone válido no cadastro.</p>
             </div>
         );
     }

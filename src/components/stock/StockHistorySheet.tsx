@@ -43,13 +43,13 @@ export function StockHistorySheet({ item, onClose }: Props) {
                                 <li key={m.id} className="flex items-start justify-between gap-3 py-3">
                                     <div className="min-w-0">
                                         <p className="text-sm font-medium">{TIPOS[m.kind]}</p>
-                                        <p className="text-xs text-muted-foreground">
+                                        <p className="text-caption text-muted-foreground">
                                             {formatDateBR(m.created_at)}
                                             {m.kind === "entrada" && m.unit_cost > 0 && `, ${formatBRL(m.unit_cost)} cada`}
                                         </p>
-                                        {m.reason && m.kind === "ajuste" && <p className="text-xs text-muted-foreground break-words">{m.reason}</p>}
+                                        {m.reason && m.kind === "ajuste" && <p className="text-caption text-muted-foreground break-words">{m.reason}</p>}
                                     </div>
-                                    <span className={`shrink-0 text-sm font-semibold tabular-nums ${m.quantity_delta > 0 ? "text-emerald-600" : "text-destructive"}`}>
+                                    <span className={`shrink-0 text-sm font-semibold tabular-nums ${m.quantity_delta > 0 ? "text-primary" : "text-destructive-text"}`}>
                                         {m.quantity_delta > 0 ? `+${m.quantity_delta}` : m.quantity_delta}
                                     </span>
                                 </li>

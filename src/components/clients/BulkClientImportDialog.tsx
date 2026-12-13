@@ -26,7 +26,7 @@ const LINHAS_NA_PREVIA = 200;
 const ICONE: Record<LinhaImportada["situacao"], { Icone: typeof Check; classe: string; rotulo: string }> = {
     nova: { Icone: Check, classe: "text-primary", rotulo: "Nova" },
     repetida: { Icone: Minus, classe: "text-muted-foreground", rotulo: "Repetida" },
-    recusada: { Icone: AlertCircle, classe: "text-destructive", rotulo: "Recusada" },
+    recusada: { Icone: AlertCircle, classe: "text-destructive-text", rotulo: "Recusada" },
 };
 
 const plural = (n: number, um: string, varios: string) => `${n} ${n === 1 ? um : varios}`;
@@ -126,18 +126,18 @@ export function BulkClientImportDialog({ open, onClose }: Props) {
                                 value={rawText}
                                 onChange={(e) => { setRawText(e.target.value); setFileName(null); }}
                                 rows={6}
-                                className="font-mono text-xs"
+                                className="font-mono"
                             />
 
                             {linhas.length > 0 && (
-                                <div className="border rounded-lg overflow-hidden">
+                                <div className="border rounded-2xl overflow-hidden border-border bg-card">
                                     <p className="bg-muted/50 px-3 py-2 border-b text-sm">
                                         <span className="font-medium">{plural(novas, "nova", "novas")}</span>
                                         {repetidas > 0 && `, ${plural(repetidas, "repetida", "repetidas")}`}
                                         {recusadas > 0 && `, ${plural(recusadas, "recusada", "recusadas")}`}
                                     </p>
                                     <div className="max-h-[240px] overflow-auto">
-                                        <table className="w-full text-xs">
+                                        <table className="w-full text-caption">
                                             <thead className="sr-only">
                                                 <tr><th>Situação</th><th>Nome</th><th>Telefone</th><th>Motivo</th></tr>
                                             </thead>
@@ -158,7 +158,7 @@ export function BulkClientImportDialog({ open, onClose }: Props) {
                                             </tbody>
                                         </table>
                                         {linhas.length > LINHAS_NA_PREVIA && (
-                                            <p className="text-xs text-muted-foreground text-center py-1.5">
+                                            <p className="text-caption text-muted-foreground text-center py-1.5">
                                                 e mais {linhas.length - LINHAS_NA_PREVIA} linhas
                                             </p>
                                         )}

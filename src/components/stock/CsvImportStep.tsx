@@ -126,12 +126,12 @@ export function CsvImportStep({ onLoaded }: Props) {
     return (
         <div className="space-y-4">
             <div className="bg-muted/30 border rounded-lg p-4 space-y-3">
-                <Label className="text-xs font-bold uppercase tracking-wider text-muted-foreground">
+                <Label className="text-caption font-semibold r text-muted-foreground">
                     Importar planilha
                 </Label>
                 <p className="text-sm text-muted-foreground">
                     Baixe o template, preencha no Excel/Google Sheets e suba o arquivo. Colunas obrigatorias:
-                    <code className="mx-1 px-1.5 py-0.5 rounded bg-muted text-[11px]">marca, produto, qty, preco_venda</code>.
+                    <code className="mx-1 px-1.5 py-0.5 rounded bg-muted text-caption">marca, produto, qty, preco_venda</code>.
                 </p>
                 <div className="flex flex-wrap gap-2">
                     <Button variant="secondary" size="sm" onClick={downloadTemplate}>
@@ -159,12 +159,12 @@ export function CsvImportStep({ onLoaded }: Props) {
             </div>
 
             {errors.length > 0 && (
-                <div className="border border-destructive/50 bg-destructive/5 rounded-lg p-3 space-y-1">
-                    <div className="flex items-center gap-2 text-sm font-bold text-destructive">
+                <div className="border border-destructive/50 bg-destructive-soft rounded-lg p-3 space-y-1">
+                    <div className="flex items-center gap-2 text-sm font-semibold text-destructive-text">
                         <AlertCircle className="h-4 w-4" />
                         Erros encontrados ({errors.length})
                     </div>
-                    <ul className="text-xs text-destructive/90 space-y-0.5 list-disc list-inside max-h-32 overflow-y-auto">
+                    <ul className="text-caption text-destructive-text/90 space-y-0.5 list-disc list-inside max-h-32 overflow-y-auto">
                         {errors.slice(0, 50).map((e, i) => <li key={i}>{e}</li>)}
                         {errors.length > 50 && <li>+ {errors.length - 50} erro(s) adicionais...</li>}
                     </ul>
