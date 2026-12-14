@@ -8,7 +8,8 @@ import { Textarea } from "@/components/ui/textarea";
 import { useToast } from "@/hooks/use-toast";
 import { traduzErro } from "@/lib/errors";
 import { CLIENTE_VAZIA, clientSchema, type ClientFormData } from "@/lib/schemas/client";
-import { TelefoneRepetidoError, useSaveClient, type Client } from "@/hooks/useClients";
+import { TelefoneRepetidoError, useClients, useSaveClient, type Client } from "@/hooks/useClients";
+import { nomeParecido } from "@/lib/sugestao";
 
 interface Props {
     open: boolean;
@@ -44,6 +45,8 @@ export function ClientFormDialog({ open, onClose, client, initialName, onSaved, 
     const [erros, setErros] = useState<Erros>({});
     const [repetida, setRepetida] = useState<TelefoneRepetidoError | null>(null);
     const [maisOpcoes, setMaisOpcoes] = useState(false);
+    const { clients: todas } = useClients();
+    const [parecidaIgnorada, setParecidaIgnorada] = useState<string | null>(null);
 
     // Cada abertura começa limpa (ou com os dados da cliente em edição)
     useEffect(() => {
@@ -124,7 +127,24 @@ export function ClientFormDialog({ open, onClose, client, initialName, onSaved, 
                 </Button>
             }
         >
-                    {campo("name", "Nome", { placeholder: "Nome da cliente", autoComplete: "off", autoFocus: true })}
+                    {campo("name", "Nome", { placeholder: "Nome da cliente", autoComplete: "off", autoFocus: true, autoCapitalize: "words" })}
+                    {(() => {
+                        if (client) return null;
+                        const nome = nomeParecido(dados.name, todas.map((c) => c.name));
+                        const existente = nome ? todas.find((c) => c.name === nome) : undefined;
+                        if (!existente || parecidaIgnorada === dados.name) return null;
+                        return (
+                            <div role="status" className="space-y-2 rounded-lg border border-primary/30 bg-primary-soft p-3 text-sm">
+                                <p>Já existe <strong className="font-semibold">{existente.name}</strong>. É a mesma pessoa?</p>
+                                <div className="flex flex-wrap gap-2">
+                                    {(offerArchived || !existente.archived_at) && (
+                                        <Button type="button" size="sm" onClick={() => { onUseExisting(existente); onClose(); }}>Sim, usar ela</Button>
+                                    )}
+                                    <Button type="button" size="sm" variant="outline" onClick={() => setParecidaIgnorada(dados.name)}>Não, é outra</Button>
+                                </div>
+                            </div>
+                        );
+                    })()}
                     {campo("phone", "Telefone (WhatsApp)", { type: "tel", inputMode: "tel", placeholder: "(31) 98888-7777", autoComplete: "off" })}
 
                     {repetida && (

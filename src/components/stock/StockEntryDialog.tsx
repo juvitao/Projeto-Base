@@ -1,4 +1,4 @@
-import { useState } from "react";
+import { useMemo, useState } from "react";
 import { useNavigate } from "react-router-dom";
 import { FormSheet } from "@/components/shared/FormSheet";
 import { Button } from "@/components/ui/button";
@@ -9,7 +9,7 @@ import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from "@
 import { Popover, PopoverContent, PopoverTrigger } from "@/components/ui/popover";
 import { Command, CommandEmpty, CommandGroup, CommandInput, CommandItem, CommandList } from "@/components/ui/command";
 import { Camera, Check, ChevronsUpDown, Loader2, Plus, X } from "lucide-react";
-import { useBrands, useBrandProducts, useInventoryActions, type ItemDeEstoque } from "@/hooks/useInventory";
+import { useBrands, useBrandProducts, useInventory, useInventoryActions, type ItemDeEstoque } from "@/hooks/useInventory";
 import { MoneyInput } from "@/components/shared/MoneyInput";
 import { MonthYearInput } from "@/components/shared/MonthYearInput";
 import { LoadError } from "@/components/shared/LoadError";
@@ -20,6 +20,7 @@ import { FORMAS_DE_RECEBER } from "@/lib/schemas/sale";
 import { useToast } from "@/hooks/use-toast";
 import { formatBRL, getPaymentLabel } from "@/lib/financial-utils";
 import { getTodayStringInBrazil } from "@/lib/dateUtils";
+import { SugestaoDeEscrita } from "@/components/shared/SugestaoDeEscrita";
 import { cn } from "@/lib/utils";
 
 interface Props {
@@ -45,6 +46,8 @@ export function StockEntryDialog({ item, onClose }: Props) {
     const [newBrandName, setNewBrandName] = useState<string | null>(null);
     const [isCreatingBrand, setIsCreatingBrand] = useState(false);
     const { products } = useBrandProducts(item ? "" : brandId);
+    const { inventory } = useInventory();
+    const nomesConhecidos = useMemo(() => [...inventory.map((i) => i.product_name), ...products.map((p) => p.name)], [inventory, products]);
 
     const [productName, setProductName] = useState(item?.product_name ?? "");
     const [category, setCategory] = useState(item?.category ?? "");
@@ -199,6 +202,7 @@ export function StockEntryDialog({ item, onClose }: Props) {
                                     value={productName}
                                     onChange={(e) => setProductName(e.target.value)}
                                 />
+                                <SugestaoDeEscrita texto={productName} nomesConhecidos={nomesConhecidos} onUsar={setProductName} />
                                 <datalist id="entrada-produtos-da-marca">
                                     {products.map((p) => <option key={p.id} value={p.name} />)}
                                 </datalist>

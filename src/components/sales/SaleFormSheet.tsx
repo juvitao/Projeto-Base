@@ -18,6 +18,7 @@ import { addDays, brazilDayToTimestamp, formatDateBR, getTodayStringInBrazil } f
 import { saleSchema } from "@/lib/schemas/sale";
 import { primeiraMensagem } from "@/lib/schemas/common";
 import { cn } from "@/lib/utils";
+import { SugestaoDeEscrita } from "@/components/shared/SugestaoDeEscrita";
 import { linkWhatsApp, mensagemDaVenda } from "@/lib/whatsapp";
 
 interface CartItem {
@@ -125,6 +126,7 @@ export function SaleFormSheet({ open, onClose, initialClient = null }: Props) {
     const { quickAdd } = useInventoryActions();
     const [cadastroAberto, setCadastroAberto] = useState(false);
     const [novo, setNovo] = useState<{ name: string; quantity: number; sale_price: number | null; cost_price: number | null }>({ name: "", quantity: 1, sale_price: null, cost_price: null });
+    const nomesDoEstoque = useMemo(() => inventory.map((i) => i.product_name), [inventory]);
     const availableInventory = inventory.filter(i => i.quantity > 0 && !i.archived_at);
 
     const [paymentMethod, setPaymentMethod] = useState("dinheiro");
@@ -456,6 +458,9 @@ export function SaleFormSheet({ open, onClose, initialClient = null }: Props) {
                             autoComplete="off"
                         />
                     </div>
+                    {productQuery && (
+                        <SugestaoDeEscrita texto={productQuery} nomesConhecidos={nomesDoEstoque} onUsar={setProductQuery} />
+                    )}
                     {termo.length >= 2 && (
                         <div data-testid="produtos-achados" className="max-h-64 divide-y divide-border overflow-y-auto rounded-lg border border-border bg-card">
                             {filteredInventory.map((inv) => (
@@ -502,6 +507,7 @@ export function SaleFormSheet({ open, onClose, initialClient = null }: Props) {
                             <div className="space-y-1">
                                 <Label htmlFor="novo-nome" className="text-caption text-muted-foreground">Nome do produto</Label>
                                 <Input id="novo-nome" value={novo.name} onChange={(e) => setNovo((n) => ({ ...n, name: e.target.value }))} autoComplete="off" />
+                                <SugestaoDeEscrita texto={novo.name} nomesConhecidos={nomesDoEstoque} onUsar={(v) => setNovo((n) => ({ ...n, name: v }))} />
                             </div>
                             <div className="flex items-center justify-between gap-3">
                                 <p className="text-sm font-medium">Quantos você tem</p>
