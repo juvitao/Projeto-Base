@@ -49,11 +49,6 @@ export function mensagemDaParcela({ nome, saldo, vencimento, vencida, modelo }: 
         .replace(/\{vencimento\}/g, formatDateBR(vencimento).slice(0, 5));
 }
 
-/** Mensagem do total da cliente: o que está em aberto e, se houver, quanto já venceu. */
-export function mensagemDaCliente({ nome, emAberto, vencido }: { nome: string | null | undefined; emAberto: number; vencido: number }): string {
-    const atraso = vencido > 0 ? `, sendo ${formatBRL(vencido)} já vencido` : "";
-    return `Oi, ${primeiroNome(nome)}! Tudo bem? Passando para lembrar que você tem ${formatBRL(emAberto)} em aberto comigo${atraso}. Qualquer coisa me chama!`;
-}
 
 export interface ResumoDaVenda {
     nome: string | null | undefined;
@@ -100,5 +95,69 @@ export function mensagemDaVenda(v: ResumoDaVenda): string {
         }
     }
     linhas.push("", "Obrigada pela compra! 💖");
+    return linhas.join("\n");
+}
+
+interface VendaParaRelatorio {
+    id: string;
+    sale_day: string | null;
+    total_amount: number;
+    payment_method: string;
+    status: string;
+    items: { name: string; quantity: number; unit_price: number }[];
+}
+
+interface ParcelaParaRelatorio {
+    sale_id: string | null;
+    installment_number: number | null;
+    products: string | null;
+    amount_due: number;
+    amount_paid: number;
+    balance: number;
+    due_date: string;
+    status: "pending" | "paid" | "cancelled";
+    is_overdue: boolean;
+}
+
+function linhaDaParcela(p: ParcelaParaRelatorio, n: number): string {
+    const num = `${p.installment_number ?? n + 1}ª`;
+    const quando = formatDateBR(p.due_date);
+    if (p.status === "paid") return `✅ ${num}, ${quando}: ${formatBRL(p.amount_due)} paga`;
+    const parcial = p.amount_paid > 0 ? ` (pagou ${formatBRL(p.amount_paid)}, falta ${formatBRL(p.balance)})` : "";
+    return `${p.is_overdue ? "⏰" : "▫️"} ${num}, ${quando}: ${formatBRL(p.amount_due)}${p.is_overdue ? " venceu" : " a vencer"}${parcial}`;
+}
+
+/**
+ * Relatório de cobrança: para cada compra com algo em aberto, os produtos, o total e cada parcela
+ * (paga, vencida ou a vencer). Dívida sem venda (planilha, fiado avulso, reparcelamento) vem junta no fim.
+ */
+export function relatorioDeCobranca(nome: string | null | undefined, vendas: VendaParaRelatorio[], parcelas: ParcelaParaRelatorio[]): string {
+    const validas = parcelas.filter((p) => p.status !== "cancelled");
+    const emAberto = validas.filter((p) => p.status === "pending");
+    const total = emAberto.reduce((s, p) => s + p.balance, 0);
+    const vencido = emAberto.filter((p) => p.is_overdue).reduce((s, p) => s + p.balance, 0);
+    const linhas = [`Oi, ${primeiroNome(nome)}! Tudo bem? Segue o resumo do que está em aberto comigo:`];
+
+    const idsComAberto = new Set(emAberto.map((p) => p.sale_id));
+    for (const v of vendas) {
+        if (v.status !== "active" || !idsComAberto.has(v.id)) continue;
+        const daVenda = validas.filter((p) => p.sale_id === v.id).sort((a, b) => a.due_date.localeCompare(b.due_date));
+        linhas.push("", `🛍️ Compra de ${v.sale_day ? formatDateBR(v.sale_day) : "data não informada"}`);
+        v.items.forEach((i) => linhas.push(`• ${i.quantity}x ${i.name}: ${formatBRL(i.quantity * i.unit_price)}`));
+        linhas.push(`Total da compra: ${formatBRL(v.total_amount)}`, "Parcelas:");
+        daVenda.forEach((p, n) => linhas.push(linhaDaParcela(p, n)));
+    }
+
+    const semVenda = validas.filter((p) => !p.sale_id || !vendas.some((v) => v.id === p.sale_id && v.status === "active"));
+    if (semVenda.some((p) => p.status === "pending")) {
+        const produtos = [...new Set(semVenda.map((p) => p.products?.trim()).filter(Boolean))].join(", ");
+        linhas.push("", "📋 Compras anteriores");
+        if (produtos) linhas.push(produtos.length > 400 ? `${produtos.slice(0, 400)}...` : produtos);
+        semVenda.sort((a, b) => a.due_date.localeCompare(b.due_date)).forEach((p, n) => linhas.push(linhaDaParcela(p, n)));
+    }
+
+    linhas.push("", `*Total em aberto: ${formatBRL(total)}*`);
+    if (vencido > 0) linhas.push(`Sendo ${formatBRL(vencido)} já vencido.`);
+    linhas.push("", "Qualquer dúvida me chama! 💖");
     return linhas.join("\n");
 }

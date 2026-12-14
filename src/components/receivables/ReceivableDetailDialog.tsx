@@ -11,7 +11,8 @@ import { prazoDaParcela, tituloDaParcela, useReceivableActions, useReceivableHis
 import { formatBRL, getPaymentLabel } from "@/lib/financial-utils";
 import { formatDateBR } from "@/lib/dateUtils";
 import { traduzErro } from "@/lib/errors";
-import { mensagemDaParcela } from "@/lib/whatsapp";
+import { mensagemDaParcela, relatorioDeCobranca } from "@/lib/whatsapp";
+import { useClientHistory } from "@/hooks/useClients";
 import { ConfirmDeleteDialog } from "@/components/shared/ConfirmDeleteDialog";
 import { LoadError } from "@/components/shared/LoadError";
 import { WhatsAppChargeButton } from "@/components/shared/WhatsAppChargeButton";
@@ -31,6 +32,7 @@ export function ReceivableDetailDialog({ receivableId, onClose }: Props) {
     const { toast } = useToast();
     const { receivables } = useReceivables();
     const parcela = receivables.find((r) => r.id === receivableId) ?? null;
+    const { sales: vendasDaCliente } = useClientHistory(parcela?.client_id ?? null);
     const { payments, deferrals, isLoading, error, refetch } = useReceivableHistory(parcela?.id ?? null);
     const { reversePayment, deleteLooseReceivable, isReversing } = useReceivableActions();
     const [receiving, setReceiving] = useState(false);
@@ -89,6 +91,17 @@ export function ReceivableDetailDialog({ receivableId, onClose }: Props) {
                                 vencida: parcela.is_overdue,
                                 modelo: profile?.charge_message_template,
                             })}
+                            size="default"
+                            className="w-full"
+                        />
+                        <WhatsAppChargeButton
+                            telefone={parcela.client_phone}
+                            rotulo="Enviar relatório da compra"
+                            mensagem={relatorioDeCobranca(
+                                parcela.client_name,
+                                vendasDaCliente,
+                                receivables.filter((r) => (parcela.client_id ? r.client_id === parcela.client_id : r.id === parcela.id)),
+                            )}
                             size="default"
                             className="w-full"
                         />

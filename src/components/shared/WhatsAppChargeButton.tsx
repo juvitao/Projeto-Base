@@ -4,7 +4,7 @@ import { linkWhatsApp } from "@/lib/whatsapp";
 
 interface Props extends Pick<ButtonProps, "variant" | "size" | "className"> {
     telefone: string | null | undefined;
-    /** Texto já montado (mensagemDaParcela ou mensagemDaCliente). */
+    /** Texto já montado (mensagemDaParcela, relatorioDeCobranca...). */
     mensagem: string;
     rotulo?: string;
 }

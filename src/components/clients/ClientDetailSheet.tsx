@@ -6,7 +6,7 @@ import { useToast } from "@/hooks/use-toast";
 import { formatBRL, getPaymentLabel } from "@/lib/financial-utils";
 import { formatDateBR } from "@/lib/dateUtils";
 import { traduzErro } from "@/lib/errors";
-import { linkWhatsApp, mensagemDaCliente } from "@/lib/whatsapp";
+import { linkWhatsApp, relatorioDeCobranca } from "@/lib/whatsapp";
 import { ConfirmDeleteDialog } from "@/components/shared/ConfirmDeleteDialog";
 import { EmptyState } from "@/components/shared/EmptyState";
 import { FormSheet } from "@/components/shared/FormSheet";
@@ -125,7 +125,7 @@ export function ClientDetailSheet({ client, onClose, onOpenOther }: Props) {
     };
 
     const cobrar = () => {
-        const link = linkWhatsApp(client.phone, mensagemDaCliente({ nome: client.name, emAberto: client.open_balance, vencido: client.overdue_balance }));
+        const link = linkWhatsApp(client.phone, relatorioDeCobranca(client.name, sales, receivables));
         if (!link) {
             toast({ title: "Sem telefone válido no cadastro", description: "Toque em Editar e ponha o WhatsApp dela.", variant: "destructive" });
             return;
