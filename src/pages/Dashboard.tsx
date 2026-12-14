@@ -1,6 +1,6 @@
 import { useMemo, useState } from "react";
 import { useNavigate } from "react-router-dom";
-import { AlertCircle, HandCoins, NotebookPen, PackageCheck, PackagePlus, PartyPopper, Plus, ShoppingBag, UserPlus, Users, Wallet } from "lucide-react";
+import { AlertCircle, Check, HandCoins, Target, NotebookPen, PackageCheck, PackagePlus, PartyPopper, Plus, ShoppingBag, UserPlus, Users, Wallet } from "lucide-react";
 import { Button } from "@/components/ui/button";
 import { Skeleton } from "@/components/ui/skeleton";
 import { useAuth } from "@/contexts/AuthContext";
@@ -24,6 +24,7 @@ import { ReceivableDetailDialog } from "@/components/receivables/ReceivableDetai
 import { ClientFormDialog } from "@/components/clients/ClientFormDialog";
 import { StockEntryDialog } from "@/components/stock/StockEntryDialog";
 import { StockTags } from "@/components/stock/StockTags";
+import { calcularMetaDoDia } from "@/lib/metaDeLucro";
 
 /** Quantas linhas cada lista mostra no Início antes do "Ver todas". */
 const LINHAS_A_VISTA = 3;
@@ -60,6 +61,8 @@ const Dashboard = () => {
     );
 
     const meta = profile?.monthly_goal ?? 0;
+    const metaDeLucro = profile?.monthly_profit_goal ?? 0;
+    const doDia = resumo && metaDeLucro > 0 ? calcularMetaDoDia(metaDeLucro, resumo.lucroDoMes, resumo.lucroHoje, hoje) : null;
 
     let contasPessoais = "Nenhuma conta esta semana";
     if (resumo && resumo.contasDaSemana > 0) contasPessoais = resumo.contasDaSemana === 1 ? "1 vence esta semana" : `${resumo.contasDaSemana} vencem esta semana`;
@@ -92,6 +95,45 @@ const Dashboard = () => {
                             ]}
                         />
                     </HeroNumber>
+
+                    <SectionCard title="Meta de lucro" linkTo="/settings" linkLabel={doDia ? "Mudar meta" : "Definir meta"} data-testid="meta-de-lucro">
+                        {!doDia ? (
+                            <EmptyState icon={Target} title="Defina quanto quer lucrar no mês" text="O Início mostra quanto lucrar por dia, de segunda a sexta." />
+                        ) : (
+                            <div className="space-y-4 p-4">
+                                <div>
+                                    <div className="flex items-baseline justify-between gap-3">
+                                        <p className="text-sm text-muted-foreground">Lucro no mês</p>
+                                        <p className="text-sm text-muted-foreground tabular-nums">meta {formatBRL(doDia.meta)}</p>
+                                    </div>
+                                    <p className="text-2xl font-semibold tabular-nums">{formatBRL(doDia.lucroNoMes)}</p>
+                                    <div className="mt-2 h-2 overflow-hidden rounded-full bg-muted" aria-hidden>
+                                        <div className="h-full origin-left rounded-full bg-primary transition-transform" style={{ transform: `scaleX(${Math.min(1, Math.max(0, doDia.lucroNoMes / doDia.meta))})` }} />
+                                    </div>
+                                    <p className="mt-1 text-sm text-muted-foreground">
+                                        {doDia.bateuMes ? "Meta do mês batida!" : `Faltam ${formatBRL(doDia.faltaNoMes)} em ${plural(doDia.diasUteisRestantes, "dia útil", "dias úteis")}`}
+                                    </p>
+                                </div>
+                                {!doDia.bateuMes && (
+                                    <div className="rounded-xl border border-border p-3">
+                                        <div className="flex items-baseline justify-between gap-3">
+                                            <p className="text-sm font-medium">Lucrar por dia (seg. a sex.)</p>
+                                            <p className="text-base font-semibold tabular-nums" data-testid="lucro-por-dia">{formatBRL(doDia.porDia)}</p>
+                                        </div>
+                                        {!doDia.hojeEDiaUtil ? (
+                                            <p className="mt-1 text-sm text-muted-foreground">Hoje é fim de semana: não conta para a meta. Lucro de hoje: {formatBRL(doDia.lucroHoje)}.</p>
+                                        ) : doDia.bateuHoje ? (
+                                            <p className="mt-1 flex items-center gap-1 text-sm text-primary" data-testid="meta-hoje"><Check className="size-4" aria-hidden /> Bateu a meta de hoje: lucrou {formatBRL(doDia.lucroHoje)}</p>
+                                        ) : (
+                                            <p className="mt-1 text-sm text-muted-foreground" data-testid="meta-hoje">
+                                                Hoje: lucrou {formatBRL(doDia.lucroHoje)}, <span className="font-medium text-foreground">faltam {formatBRL(doDia.faltaHoje)}</span>
+                                            </p>
+                                        )}
+                                    </div>
+                                )}
+                            </div>
+                        )}
+                    </SectionCard>
 
                     {resumo.semClientes ? (
                         <SectionCard title="Primeiro passo">

@@ -14,6 +14,8 @@ export interface VoraProfile {
     phone: string | null;
     default_commission: number | null;
     monthly_goal: number | null;
+    /** Meta de lucro do mês: o Início mostra quanto lucrar por dia útil. */
+    monthly_profit_goal: number | null;
     charge_message_template: string | null;
     created_at: string;
     updated_at: string;

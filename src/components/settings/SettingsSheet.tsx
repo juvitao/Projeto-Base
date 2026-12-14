@@ -19,7 +19,7 @@ export type SecaoDasConfiguracoes = "dados" | "vendas" | "cobranca";
 
 const TEXTOS: Record<SecaoDasConfiguracoes, { titulo: string; apoio: string }> = {
     dados: { titulo: "Meus dados", apoio: "O nome e o telefone do seu negócio." },
-    vendas: { titulo: "Meta do mês e comissão", apoio: "Quanto você quer vender e quanto ganha em cada venda." },
+    vendas: { titulo: "Metas do mês e comissão", apoio: "Quanto você quer vender e lucrar, e quanto ganha em cada venda." },
     cobranca: { titulo: "Texto da cobrança", apoio: "A mensagem do botão de cobrar no WhatsApp." },
 };
 
@@ -29,6 +29,7 @@ interface Formulario {
     /** Texto digitado; aceita vírgula ("32,5"). */
     default_commission: string;
     monthly_goal: number | null;
+    monthly_profit_goal: number | null;
     charge_message_template: string;
 }
 
@@ -51,6 +52,7 @@ export function SettingsSheet({ secao, profile, onClose }: Props) {
         phone: profile.phone ?? "",
         default_commission: profile.default_commission === null ? "" : String(profile.default_commission).replace(".", ","),
         monthly_goal: profile.monthly_goal,
+        monthly_profit_goal: profile.monthly_profit_goal,
         charge_message_template: profile.charge_message_template ?? "",
     });
     const [formError, setFormError] = useState<string | null>(null);
@@ -68,6 +70,7 @@ export function SettingsSheet({ secao, profile, onClose }: Props) {
             // Texto que não vira número segue como NaN, para o schema recusar com a mensagem certa
             default_commission: comissao === "" ? null : parseMoneyBR(comissao) ?? NaN,
             monthly_goal: form.monthly_goal,
+            monthly_profit_goal: form.monthly_profit_goal,
             charge_message_template: form.charge_message_template.trim() || null,
         });
         if (!parsed.success) {
@@ -119,9 +122,14 @@ export function SettingsSheet({ secao, profile, onClose }: Props) {
             {secao === "vendas" && (
                 <>
                     <div className="space-y-2">
-                        <Label htmlFor="config-meta">Meta do mês</Label>
+                        <Label htmlFor="config-meta">Meta de vendas do mês</Label>
                         <MoneyInput id="config-meta" value={form.monthly_goal} onChange={(v) => mudar("monthly_goal", v)} />
                         <p className="text-sm text-muted-foreground">Quanto você quer vender por mês. Aparece no Início.</p>
+                    </div>
+                    <div className="space-y-2">
+                        <Label htmlFor="config-meta-lucro">Meta de lucro do mês</Label>
+                        <MoneyInput id="config-meta-lucro" value={form.monthly_profit_goal} onChange={(v) => mudar("monthly_profit_goal", v)} />
+                        <p className="text-sm text-muted-foreground">Quanto você quer lucrar no mês. O Início mostra quanto lucrar por dia, de segunda a sexta.</p>
                     </div>
                     <div className="space-y-2">
                         <Label htmlFor="config-comissao">Comissão padrão (%)</Label>

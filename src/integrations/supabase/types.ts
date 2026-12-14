@@ -1215,6 +1215,7 @@ export type Database = {
           id: string
           is_active: boolean | null
           monthly_goal: number | null
+          monthly_profit_goal: number | null
           phone: string | null
           plan_id: string | null
           role: string
@@ -1230,6 +1231,7 @@ export type Database = {
           id?: string
           is_active?: boolean | null
           monthly_goal?: number | null
+          monthly_profit_goal?: number | null
           phone?: string | null
           plan_id?: string | null
           role?: string
@@ -1244,6 +1246,7 @@ export type Database = {
           id?: string
           is_active?: boolean | null
           monthly_goal?: number | null
+          monthly_profit_goal?: number | null
           phone?: string | null
           plan_id?: string | null
           role?: string

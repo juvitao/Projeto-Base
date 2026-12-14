@@ -16,6 +16,7 @@ export const profileSchema = z.object({
         .max(100, "A comissão vai até 100%.")
         .nullable(),
     monthly_goal: valorNaoNegativo("a meta").nullable(),
+    monthly_profit_goal: valorNaoNegativo("a meta de lucro").nullable(),
     charge_message_template: z.string().trim().max(1000, "Texto longo demais. O limite é de 1.000 letras.").nullable(),
 });
 
