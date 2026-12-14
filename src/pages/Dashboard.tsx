@@ -144,7 +144,29 @@ const Dashboard = () => {
 
                             <SectionCard title="Loja em resumo" linkTo="/financial" linkLabel="Ver a loja">
                                 <ListRow title="A receber" value={formatBRL(resumo.aReceber)} to="/receivables" data-testid="linha-a-receber" />
-                                <ListRow title="Lucro do mês" value={formatBRL(resumo.lucroDoMes)} to="/financial" data-testid="linha-lucro" />
+                                <ListRow
+                                    title="Lucro de hoje"
+                                    subtitle={resumo.margemHoje == null ? "Sem venda hoje" : `Margem de ${resumo.margemHoje.toLocaleString("pt-BR")}%`}
+                                    value={formatBRL(resumo.lucroHoje)}
+                                    to="/sales"
+                                    data-testid="linha-lucro-hoje"
+                                />
+                                <ListRow
+                                    title="Lucro do mês"
+                                    subtitle={resumo.margemDoMes == null ? undefined : `Margem de ${resumo.margemDoMes.toLocaleString("pt-BR")}%`}
+                                    value={formatBRL(resumo.lucroDoMes)}
+                                    to="/financial"
+                                    data-testid="linha-lucro"
+                                />
+                                {resumo.vendasSemCusto > 0 && (
+                                    <ListRow
+                                        title={resumo.vendasSemCusto === 1 ? "1 venda sem custo" : `${resumo.vendasSemCusto} vendas sem custo`}
+                                        subtitle="Ponha quanto pagou para o lucro ficar certo"
+                                        tag={<StatusTag tone="atencao" icon={AlertCircle}>Falta custo</StatusTag>}
+                                        to="/sales"
+                                        data-testid="linha-sem-custo"
+                                    />
+                                )}
                                 <ListRow title="Gastos do mês" value={formatBRL(resumo.gastosDoMes)} to="/financial" data-testid="linha-gastos" />
                             </SectionCard>
 

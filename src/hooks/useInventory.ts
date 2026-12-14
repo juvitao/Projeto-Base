@@ -3,7 +3,7 @@ import { supabase } from "@/integrations/supabase/client";
 import { useAuth } from "@/contexts/AuthContext";
 import { traduzErro } from "@/lib/errors";
 import { invalidarDinheiro, queryClient } from "@/lib/queryClient";
-import { ultimoDiaDoMes } from "@/lib/dateUtils";
+import { getTodayStringInBrazil, ultimoDiaDoMes } from "@/lib/dateUtils";
 import type { StockAdjustData, StockEditData, StockEntryData } from "@/lib/schemas/stockEntry";
 import type { Database } from "@/integrations/supabase/types";
 
@@ -254,5 +254,60 @@ export function useInventoryActions() {
         },
     });
 
-    return { registerStockEntry, adjustStock, updateItem, archiveItem };
+    /**
+     * Cadastro rápido, feito no meio da venda: nome, quantas tem, preço e (se souber) o custo.
+     * Entra sem marca ("Sem marca") e sem lançar despesa, porque o produto já está na mão dela.
+     * Devolve o item de estoque pronto para ir para a venda.
+     */
+    const quickAdd = useMutation({
+        mutationFn: async (dados: { name: string; quantity: number; sale_price: number; cost_price: number }): Promise<ItemDeEstoque> => {
+            if (!user) throw new Error("Sessão expirada. Entre de novo.");
+            const { data: marcas, error: erroMarca } = await supabase
+                .from("master_brands")
+                .select("id")
+                .eq("name", "Sem marca")
+                .or(catalogoVisivel(user.id))
+                .limit(1);
+            if (erroMarca) throw erroMarca;
+            let brandId = marcas[0]?.id;
+            if (!brandId) {
+                const { data: nova, error } = await supabase.from("master_brands").insert({ name: "Sem marca", is_custom: true }).select("id").single();
+                if (error) throw error;
+                brandId = nova.id;
+            }
+            const produtoId = await garantirProduto(user.id, {
+                brand_id: brandId,
+                product_name: dados.name,
+                category: "",
+                quantity: dados.quantity,
+                unit_cost: dados.cost_price,
+                sale_price: dados.sale_price,
+                expires_month: null,
+                min_quantity: null,
+                entry_date: getTodayStringInBrazil(),
+                registrar_despesa: false,
+                payment_method: null,
+            });
+            const { data: inventoryId, error } = await supabase.rpc("vora_entrada_estoque", {
+                p_master_product_id: produtoId,
+                p_quantity: dados.quantity,
+                p_unit_cost: dados.cost_price,
+                p_sale_price: dados.sale_price,
+                p_registrar_despesa: false,
+            });
+            if (error) throw error;
+            await invalidarDinheiro();
+            const { data: item, error: erroItem } = await supabase.from("vora_inventory").select("quantity, sale_price").eq("id", inventoryId).single();
+            if (erroItem) throw erroItem;
+            return {
+                id: inventoryId,
+                master_product_id: produtoId,
+                product_name: dados.name,
+                quantity: item.quantity,
+                sale_price: Number(item.sale_price),
+            } as ItemDeEstoque;
+        },
+    });
+
+    return { registerStockEntry, adjustStock, updateItem, archiveItem, quickAdd };
 }

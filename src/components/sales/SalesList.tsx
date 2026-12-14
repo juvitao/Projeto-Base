@@ -1,5 +1,6 @@
 import { useEffect, useMemo, useState } from "react";
-import { Check, Loader2, ShoppingBag } from "lucide-react";
+import { AlertCircle, Check, Loader2, ShoppingBag } from "lucide-react";
+import { MoneyInput } from "@/components/shared/MoneyInput";
 import { Button } from "@/components/ui/button";
 import { Textarea } from "@/components/ui/textarea";
 import { useToast } from "@/hooks/use-toast";
@@ -45,8 +46,34 @@ function resumoDaVenda(sale: Venda): string {
 
 function EtiquetaDaVenda({ sale }: { sale: Venda }) {
     if (sale.status === "cancelled") return <StatusTag tone="neutro">Cancelada</StatusTag>;
+    if (sale.items_without_cost > 0) return <StatusTag tone="atencao" icon={AlertCircle}>Falta custo</StatusTag>;
     if (sale.open_balance > 0) return <StatusTag tone="neutro">A receber</StatusTag>;
     return <StatusTag tone="resolvido" icon={Check}>Pago</StatusTag>;
+}
+
+/** Item sem custo: aviso e campo para ela pôr quanto pagou em cada, sem sair da venda. */
+function CustoQueFalta({ itemId, nome }: { itemId: string; nome: string }) {
+    const { toast } = useToast();
+    const { setItemCost, isSettingCost } = useSaleActions();
+    const [custo, setCusto] = useState<number | null>(null);
+    const salvar = async () => {
+        if (!custo || custo <= 0) return;
+        try {
+            await setItemCost({ itemId, cost: custo });
+            toast({ title: "Custo salvo", description: `Lucro de ${nome} atualizado.` });
+        } catch (err) {
+            toast({ title: "O custo não foi salvo", description: traduzErro(err), variant: "destructive" });
+        }
+    };
+    return (
+        <div className="flex flex-wrap items-center gap-2 px-4 pb-3">
+            <span className="flex items-center gap-1 text-sm text-warning"><AlertCircle className="size-4" aria-hidden /> Falta o custo</span>
+            <MoneyInput aria-label={`Quanto você pagou em cada ${nome}`} value={custo} onChange={setCusto} placeholder="Pagou em cada" className="h-10 w-36" />
+            <Button type="button" size="sm" onClick={salvar} disabled={!custo || isSettingCost}>
+                {isSettingCost && <Loader2 className="animate-spin" />} Salvar
+            </Button>
+        </div>
+    );
 }
 
 function SaleNotes({ sale }: { sale: Venda }) {
@@ -219,12 +246,14 @@ export function SalesList({ sales, isLoading }: Props) {
 
                     <SectionCard title="O que levou" className="h-auto">
                         {aberta.items.map((item) => (
-                            <ListRow
-                                key={item.id}
-                                title={item.name}
-                                subtitle={`${item.quantity} x ${formatBRL(item.unit_price)}`}
-                                value={formatBRL(item.quantity * item.unit_price)}
-                            />
+                            <div key={item.id}>
+                                <ListRow
+                                    title={item.name}
+                                    subtitle={`${item.quantity} x ${formatBRL(item.unit_price)}${item.cost_price > 0 ? `, pagou ${formatBRL(item.cost_price)} em cada` : ""}`}
+                                    value={formatBRL(item.quantity * item.unit_price)}
+                                />
+                                {aberta.status === "active" && item.cost_price === 0 && <CustoQueFalta itemId={item.id} nome={item.name} />}
+                            </div>
                         ))}
                         {aberta.discount > 0 && <ListRow title="Desconto" value={`-${formatBRL(aberta.discount)}`} />}
                     </SectionCard>

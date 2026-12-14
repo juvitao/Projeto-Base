@@ -13,6 +13,8 @@ const saleItemSchema = z.object({
         .int("A quantidade precisa ser um número inteiro.")
         .min(1, "A quantidade precisa ser pelo menos 1."),
     unit_price: valorPositivo("o valor de cada produto"),
+    /** Quanto ela pagou em cada, só para produto fora do estoque. 0 = falta o custo. */
+    cost_price: valorNaoNegativo("quanto você pagou em cada").optional(),
     needs_ordering: z.boolean(),
 });
 

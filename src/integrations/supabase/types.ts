@@ -1940,6 +1940,10 @@ export type Database = {
         }
         Returns: string
       }
+      vora_definir_custo_item: {
+        Args: { p_cost: number; p_item_id: string }
+        Returns: undefined
+      }
       vora_dashboard_resumo: {
         Args: { p_ate?: string; p_de?: string }
         Returns: {

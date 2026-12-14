@@ -166,7 +166,18 @@ export function useSaleActions() {
         onSuccess: invalidarDinheiro,
     });
 
+    /** Custo que ficou faltando num item vendido fora do estoque. Lucro e margem se recalculam no banco. */
+    const definirCusto = useMutation({
+        mutationFn: async (dados: { itemId: string; cost: number }) => {
+            const { error } = await supabase.rpc("vora_definir_custo_item", { p_item_id: dados.itemId, p_cost: dados.cost });
+            if (error) throw error;
+        },
+        onSuccess: invalidarDinheiro,
+    });
+
     return {
+        setItemCost: definirCusto.mutateAsync,
+        isSettingCost: definirCusto.isPending,
         createSale: criar.mutateAsync,
         cancelSale: cancelar.mutateAsync,
         deleteSale: excluir.mutateAsync,

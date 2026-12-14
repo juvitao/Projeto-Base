@@ -1,11 +1,11 @@
 import { useEffect, useMemo, useState } from "react";
-import { ChevronDown, Loader2, Minus, Plus, Search, Trash2 } from "lucide-react";
+import { ChevronDown, Loader2, Minus, PackagePlus, Plus, Search, Trash2 } from "lucide-react";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
 import { Textarea } from "@/components/ui/textarea";
 import { formatBRL } from "@/lib/financial-utils";
-import { useInventory, type ItemDeEstoque } from "@/hooks/useInventory";
+import { useInventory, useInventoryActions, type ItemDeEstoque } from "@/hooks/useInventory";
 import { useSaleActions } from "@/hooks/useSales";
 import { useToast } from "@/hooks/use-toast";
 import { traduzErro } from "@/lib/errors";
@@ -25,6 +25,8 @@ interface CartItem {
     name: string;
     quantity: number;
     unit_price: number;
+    /** Só para produto fora do estoque: quanto ela pagou em cada (0 = não sabe ainda). */
+    cost_price: number;
     max_qty: number;
 }
 
@@ -119,6 +121,9 @@ export function SaleFormSheet({ open, onClose, initialClient = null }: Props) {
     const [cartItems, setCartItems] = useState<CartItem[]>([]);
     const [productQuery, setProductQuery] = useState("");
     const { inventory, error: inventoryError, refetch: refetchInventory } = useInventory();
+    const { quickAdd } = useInventoryActions();
+    const [cadastroAberto, setCadastroAberto] = useState(false);
+    const [novo, setNovo] = useState<{ name: string; quantity: number; sale_price: number | null; cost_price: number | null }>({ name: "", quantity: 1, sale_price: null, cost_price: null });
     const availableInventory = inventory.filter(i => i.quantity > 0 && !i.archived_at);
 
     const [paymentMethod, setPaymentMethod] = useState("dinheiro");
@@ -144,6 +149,7 @@ export function SaleFormSheet({ open, onClose, initialClient = null }: Props) {
             setSelectedClient(initialClient);
             setCartItems([]);
             setProductQuery("");
+            setCadastroAberto(false);
             setPaymentMethod("dinheiro");
             setSaleDate(getTodayStringInBrazil());
             setDiscount(null);
@@ -213,6 +219,7 @@ export function SaleFormSheet({ open, onClose, initialClient = null }: Props) {
                     name: invItem?.product_name ?? productQuery.trim(),
                     quantity: 1,
                     unit_price: invItem?.sale_price ?? 0,
+                    cost_price: 0,
                     max_qty: invItem?.quantity ?? 999,
                 },
             ];
@@ -220,7 +227,28 @@ export function SaleFormSheet({ open, onClose, initialClient = null }: Props) {
         setProductQuery("");
     };
 
-    const updateCartItem = (id: string, field: "quantity" | "unit_price", value: number) => {
+    const abrirCadastro = () => {
+        setNovo({ name: productQuery.trim(), quantity: 1, sale_price: null, cost_price: null });
+        setCadastroAberto(true);
+        setProductQuery("");
+    };
+
+    const cadastrarEVender = async () => {
+        const nome = novo.name.trim();
+        if (nome.length < 2) { toast({ title: "Digite o nome do produto.", variant: "destructive" }); return; }
+        if (!novo.sale_price || novo.sale_price <= 0) { toast({ title: "Informe o preço de venda.", variant: "destructive" }); return; }
+        if (novo.cost_price != null && novo.cost_price < 0) { toast({ title: "O custo não pode ser negativo.", variant: "destructive" }); return; }
+        try {
+            const item = await quickAdd.mutateAsync({ name: nome, quantity: novo.quantity, sale_price: novo.sale_price, cost_price: novo.cost_price ?? 0 });
+            setCadastroAberto(false);
+            addCartItem(item);
+            toast({ title: "Produto no estoque", description: `${nome}: ${item.quantity} no estoque, 1 já na venda.` });
+        } catch (err) {
+            toast({ title: "O produto não foi cadastrado", description: traduzErro(err), variant: "destructive" });
+        }
+    };
+
+    const updateCartItem = (id: string, field: "quantity" | "unit_price" | "cost_price", value: number) => {
         setCartItems((prev) =>
             prev.map((item) => (item.id === id ? { ...item, [field]: value } : item))
         );
@@ -269,6 +297,7 @@ export function SaleFormSheet({ open, onClose, initialClient = null }: Props) {
                 name: i.name,
                 quantity: i.quantity,
                 unit_price: i.unit_price,
+                ...(i.inventory_id ? {} : { cost_price: i.cost_price }),
                 needs_ordering: !i.inventory_id,
             })),
             installments: isFiado ? installments : [],
@@ -332,12 +361,12 @@ export function SaleFormSheet({ open, onClose, initialClient = null }: Props) {
                             <div className="min-w-0">
                                 <p className="break-words text-base font-medium">{item.name}</p>
                                 <p className="text-sm text-muted-foreground">
-                                    {item.inventory_id ? `${item.max_qty} no estoque` : "Fora do estoque"}
+                                    {item.inventory_id ? `${item.max_qty} no estoque` : item.cost_price > 0 ? "Fora do estoque" : "Fora do estoque · falta o custo"}
                                 </p>
                             </div>
                             <p className="shrink-0 text-base font-semibold tabular-nums">{formatBRL(item.quantity * item.unit_price)}</p>
                         </div>
-                        <div className="flex items-end justify-between gap-3">
+                        <div className="flex flex-wrap items-end justify-between gap-3">
                             <Contador
                                 label={`Quantidade de ${item.name}`}
                                 value={item.quantity}
@@ -346,6 +375,17 @@ export function SaleFormSheet({ open, onClose, initialClient = null }: Props) {
                                 onChange={(v) => updateCartItem(item.id, "quantity", v)}
                                 onRemove={() => removeCartItem(item.id)}
                             />
+                            {!item.inventory_id && (
+                                <div className="w-32 space-y-1">
+                                    <Label htmlFor={`custo-${item.id}`} className="text-caption text-muted-foreground">Você pagou em cada</Label>
+                                    <MoneyInput
+                                        id={`custo-${item.id}`}
+                                        value={item.cost_price || null}
+                                        onChange={(v) => updateCartItem(item.id, "cost_price", v ?? 0)}
+                                        placeholder="Opcional"
+                                    />
+                                </div>
+                            )}
                             <div className="w-32 space-y-1">
                                 <Label htmlFor={`valor-${item.id}`} className="text-caption text-muted-foreground">Valor de cada</Label>
                                 <MoneyInput
@@ -400,6 +440,45 @@ export function SaleFormSheet({ open, onClose, initialClient = null }: Props) {
                                 <Plus className="size-4 shrink-0" aria-hidden />
                                 <span className="min-w-0 break-words">Vender "{productQuery.trim()}" sem tirar do estoque</span>
                             </button>
+                            <button
+                                type="button"
+                                className="flex min-h-12 w-full items-center gap-2 px-3 py-2 text-left text-sm font-medium text-primary transition-colors hover:bg-muted active:bg-border focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-inset focus-visible:ring-ring"
+                                onClick={abrirCadastro}
+                            >
+                                <PackagePlus className="size-4 shrink-0" aria-hidden />
+                                <span className="min-w-0 break-words">Cadastrar "{productQuery.trim()}" no estoque e vender</span>
+                            </button>
+                        </div>
+                    )}
+                    {cadastroAberto && (
+                        <div data-testid="cadastro-rapido" className="space-y-3 rounded-lg border border-primary/40 bg-card p-3">
+                            <p className="text-sm font-semibold">Cadastrar no estoque</p>
+                            <div className="space-y-1">
+                                <Label htmlFor="novo-nome" className="text-caption text-muted-foreground">Nome do produto</Label>
+                                <Input id="novo-nome" value={novo.name} onChange={(e) => setNovo((n) => ({ ...n, name: e.target.value }))} autoComplete="off" />
+                            </div>
+                            <div className="flex items-center justify-between gap-3">
+                                <p className="text-sm font-medium">Quantos você tem</p>
+                                <Contador label="Quantos você tem" value={novo.quantity} min={1} max={999} onChange={(v) => setNovo((n) => ({ ...n, quantity: v }))} />
+                            </div>
+                            <div className="grid grid-cols-2 gap-3">
+                                <div className="space-y-1">
+                                    <Label htmlFor="novo-preco" className="text-caption text-muted-foreground">Preço de venda</Label>
+                                    <MoneyInput id="novo-preco" value={novo.sale_price} onChange={(v) => setNovo((n) => ({ ...n, sale_price: v }))} />
+                                </div>
+                                <div className="space-y-1">
+                                    <Label htmlFor="novo-custo" className="text-caption text-muted-foreground">Você pagou em cada</Label>
+                                    <MoneyInput id="novo-custo" value={novo.cost_price} onChange={(v) => setNovo((n) => ({ ...n, cost_price: v }))} placeholder="Opcional" />
+                                </div>
+                            </div>
+                            <p className="text-caption text-muted-foreground">Entra 1 na venda e o resto fica no estoque. Se ela levou mais, aumente na venda.</p>
+                            <div className="flex gap-2">
+                                <Button type="button" variant="outline" className="flex-1" onClick={() => setCadastroAberto(false)} disabled={quickAdd.isPending}>Cancelar</Button>
+                                <Button type="button" className="flex-1" onClick={cadastrarEVender} disabled={quickAdd.isPending}>
+                                    {quickAdd.isPending && <Loader2 className="animate-spin" />}
+                                    Cadastrar e pôr na venda
+                                </Button>
+                            </div>
                         </div>
                     )}
                 </div>
@@ -436,7 +515,14 @@ export function SaleFormSheet({ open, onClose, initialClient = null }: Props) {
                             </div>
                         )}
                         <div className="flex items-center justify-between gap-3">
-                            <p className="text-sm font-medium">Em quantas vezes</p>
+                            <div>
+                                <p className="text-sm font-medium">Em quantas vezes</p>
+                                {total - downPaymentNum > 0 && (
+                                    <p data-testid="valor-da-parcela" className="text-sm text-primary tabular-nums">
+                                        {numInstallments}x de {formatBRL(Math.round(((total - downPaymentNum) / numInstallments) * 100) / 100)}
+                                    </p>
+                                )}
+                            </div>
                             <Contador label="Em quantas vezes" value={numInstallments} min={1} max={MAX_PARCELAS} onChange={setNumInstallments} />
                         </div>
                         <div className="space-y-1.5">

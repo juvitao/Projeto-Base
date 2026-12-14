@@ -12,6 +12,12 @@ export interface ResumoDoInicio {
     atrasado: number;
     /** Vendido menos o custo dos produtos e as taxas do cartão. Não desconta os gastos. */
     lucroDoMes: number;
+    lucroHoje: number;
+    /** Lucro sobre o vendido, em %. Nulo quando não houve venda no período. */
+    margemDoMes: number | null;
+    margemHoje: number | null;
+    /** Vendas ativas com algum produto sem custo: o lucro delas fica maior do que é. */
+    vendasSemCusto: number;
     /** Dinheiro que entrou no mês: vendas à vista, entradas e parcelas recebidas. */
     recebidoNoMes: number;
     gastosDoMes: number;
@@ -35,11 +41,13 @@ export function useDashboardData() {
         enabled: !!user,
         queryFn: async (): Promise<ResumoDoInicio> => {
             const hoje = getTodayStringInBrazil();
-            const [mes, dia, clientes] = await Promise.all([
+            const [mes, dia, clientes, semCusto] = await Promise.all([
                 supabase.rpc("vora_dashboard_resumo"),
                 supabase.rpc("vora_dashboard_resumo", { p_de: hoje, p_ate: hoje }),
                 supabase.from("vora_clients").select("id", { count: "exact", head: true }),
+                supabase.from("vora_sales_view").select("id", { count: "exact", head: true }).eq("status", "active").gt("items_without_cost", 0),
             ]);
+            if (semCusto.error) throw semCusto.error;
             if (mes.error) throw mes.error;
             if (dia.error) throw dia.error;
             if (clientes.error) throw clientes.error;
@@ -52,6 +60,10 @@ export function useDashboardData() {
                 aReceber: Number(doMes.a_receber),
                 atrasado: Number(doMes.atrasado),
                 lucroDoMes: Number(doMes.lucro),
+                lucroHoje: Number(doDia.lucro),
+                margemDoMes: doMes.margem_percent == null ? null : Number(doMes.margem_percent),
+                margemHoje: doDia.margem_percent == null ? null : Number(doDia.margem_percent),
+                vendasSemCusto: semCusto.count ?? 0,
                 recebidoNoMes: Number(doMes.recebido),
                 gastosDoMes: Number(doMes.despesas),
                 estoqueAcabando: Number(doMes.estoque_baixo_qtd),
