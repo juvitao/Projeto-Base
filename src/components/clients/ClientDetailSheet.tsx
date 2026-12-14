@@ -1,5 +1,5 @@
 import { useEffect, useState } from "react";
-import { Archive, ArchiveRestore, HandCoins, Loader2, MessageCircle, Pencil, ShoppingBag } from "lucide-react";
+import { Archive, ArchiveRestore, HandCoins, Loader2, MessageCircle, Pencil, ShoppingBag, CalendarClock } from "lucide-react";
 import { Button } from "@/components/ui/button";
 import { Textarea } from "@/components/ui/textarea";
 import { useToast } from "@/hooks/use-toast";
@@ -20,6 +20,7 @@ import { StatusTag } from "@/components/shared/StatusTag";
 import { ClientFormDialog } from "@/components/clients/ClientFormDialog";
 import { ReceivableTag } from "@/components/receivables/ReceivableTag";
 import { ReceivableDetailDialog } from "@/components/receivables/ReceivableDetailDialog";
+import { PostponeSheet } from "@/components/receivables/PostponeSheet";
 import { SaleFormSheet } from "@/components/sales/SaleFormSheet";
 import {
     useArchiveClient,
@@ -65,6 +66,7 @@ export function ClientDetailSheet({ client, onClose, onOpenOther }: Props) {
     const historyError = erroDasCompras ?? cobrancas.error;
     const refetch = () => { recarregarCompras(); cobrancas.refetch(); };
     const [openReceivableId, setOpenReceivableId] = useState<string | null>(null);
+    const [reagendando, setReagendando] = useState<Parcela | null>(null);
     const { saveNotes, isSavingNotes } = useSaveClientNotes();
     const { archiveClient, isArchiving } = useArchiveClient();
     const [notes, setNotes] = useState("");
@@ -125,6 +127,7 @@ export function ClientDetailSheet({ client, onClose, onOpenOther }: Props) {
             ? [
                 ...(primeiraAberta ? [{ label: "Receber", icon: HandCoins, onClick: () => setOpenReceivableId(primeiraAberta.id) }] : []),
                 { label: "Cobrar", icon: MessageCircle, onClick: cobrar },
+                ...(primeiraAberta ? [{ label: "Reagendar", icon: CalendarClock, onClick: () => setReagendando(primeiraAberta) }] : []),
             ]
             : []),
         ...(arquivada
@@ -256,6 +259,7 @@ export function ClientDetailSheet({ client, onClose, onOpenOther }: Props) {
             </FormSheet>
 
             <ReceivableDetailDialog receivableId={openReceivableId} onClose={() => setOpenReceivableId(null)} />
+            {reagendando && <PostponeSheet parcela={reagendando} onClose={() => setReagendando(null)} />}
 
             <SaleFormSheet open={saleOpen} onClose={() => setSaleOpen(false)} initialClient={client} />
 

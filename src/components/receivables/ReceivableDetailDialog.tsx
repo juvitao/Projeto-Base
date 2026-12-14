@@ -93,7 +93,7 @@ export function ReceivableDetailDialog({ receivableId, onClose }: Props) {
                             className="w-full"
                         />
                         <Button variant="outline" onClick={() => setPostponing(true)}>
-                            <CalendarClock /> Adiar
+                            <CalendarClock /> Reagendar
                         </Button>
                     </>
                 ) : undefined}

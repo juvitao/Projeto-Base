@@ -13,10 +13,11 @@ import { traduzErro } from "@/lib/errors";
 import { postponeSchema } from "@/lib/schemas/receivable";
 import { primeiraMensagem } from "@/lib/schemas/common";
 
-type Prazo = "7" | "15" | "30" | "outra";
+type Prazo = "7" | "10" | "15" | "30" | "outra";
 
 const PRAZOS: { id: Prazo; label: string }[] = [
     { id: "7", label: "7 dias" },
+    { id: "10", label: "10 dias" },
     { id: "15", label: "15 dias" },
     { id: "30", label: "30 dias" },
     { id: "outra", label: "Outra data" },
@@ -46,7 +47,7 @@ export function PostponeSheet({ parcela, onClose }: Props) {
     const base = parcela.due_date > hoje ? parcela.due_date : hoje;
     const novaData = days != null && days >= 1 ? addDays(base, days) : null;
 
-    const prazo: Prazo = outraData ? "outra" : days === 15 ? "15" : days === 30 ? "30" : "7";
+    const prazo: Prazo = outraData ? "outra" : days === 10 ? "10" : days === 15 ? "15" : days === 30 ? "30" : "7";
     const escolherPrazo = (id: Prazo) => {
         setOutraData(id === "outra");
         setDays(id === "outra" ? null : Number(id));
@@ -63,7 +64,7 @@ export function PostponeSheet({ parcela, onClose }: Props) {
         setIsSaving(true);
         try {
             const combinada = await postpone({ receivable_id: parcela.id, ...parsed.data });
-            toast({ title: `Cobrança adiada para ${formatDateBR(combinada)}` });
+            toast({ title: `Cobrança reagendada para ${formatDateBR(combinada)}`, description: "Ela sai dos atrasados até essa data." });
             onClose();
         } catch (err) {
             toast({ title: "A cobrança não foi adiada", description: traduzErro(err), variant: "destructive" });
@@ -78,7 +79,7 @@ export function PostponeSheet({ parcela, onClose }: Props) {
             onClose={onClose}
             busy={isSaving}
             onSubmit={confirmar}
-            title="Adiar a cobrança"
+            title="Reagendar a cobrança"
             description={
                 <>
                     {parcela.client_name}. Vencimento original: {formatDateBR(parcela.original_due_date)}.
@@ -88,7 +89,7 @@ export function PostponeSheet({ parcela, onClose }: Props) {
             footer={
                 <Button type="submit" disabled={isSaving}>
                     {isSaving && <Loader2 className="animate-spin" />}
-                    {novaData ? `Adiar para ${formatDateBR(novaData).slice(0, 5)}` : "Adiar"}
+                    {novaData ? `Reagendar para ${formatDateBR(novaData).slice(0, 5)}` : "Reagendar"}
                 </Button>
             }
         >
