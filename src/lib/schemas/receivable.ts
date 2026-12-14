@@ -58,3 +58,13 @@ export const postponeSchema = z.object({
 });
 
 export type PostponeData = z.infer<typeof postponeSchema>;
+
+/** Reparcelamento: o saldo em aberto vira parcelas mensais a partir da primeira data. */
+export const reparcelSchema = (hoje: string) =>
+    z.object({
+        parcelas: z.number().int().min(1, "Escolha em quantas vezes.").max(24, "No máximo 24 vezes."),
+        primeiro_vencimento: z.string().regex(/^\d{4}-\d{2}-\d{2}$/, "Escolha a data da primeira parcela.").refine((d) => d >= hoje, "A primeira parcela não pode ser antes de hoje."),
+        reason: z.string().trim().min(3, "Escreva o que vocês combinaram.").max(200, "Texto longo demais: o limite é 200 letras."),
+    });
+
+export type ReparcelData = z.infer<ReturnType<typeof reparcelSchema>>;

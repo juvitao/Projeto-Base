@@ -5,7 +5,7 @@ import { traduzErro } from "@/lib/errors";
 import { invalidarDinheiro } from "@/lib/queryClient";
 import { formatDateBR } from "@/lib/dateUtils";
 import type { Database } from "@/integrations/supabase/types";
-import type { PostponeData, ReceivableFormData, ReceivePaymentData } from "@/lib/schemas/receivable";
+import type { PostponeData, ReceivableFormData, ReceivePaymentData, ReparcelData } from "@/lib/schemas/receivable";
 
 type NovaParcela = Database["public"]["Tables"]["vora_receivables"]["Insert"];
 
@@ -191,6 +191,19 @@ export function useReceivableActions() {
         onSuccess: invalidarDinheiro,
     });
 
+    const reparcelar = useMutation({
+        mutationFn: async (dados: ReparcelData & { receivable_ids: string[] }) => {
+            const { error } = await supabase.rpc("vora_reparcelar", {
+                p_receivable_ids: dados.receivable_ids,
+                p_parcelas: dados.parcelas,
+                p_primeiro_vencimento: dados.primeiro_vencimento,
+                p_reason: dados.reason,
+            });
+            if (error) throw error;
+        },
+        onSuccess: invalidarDinheiro,
+    });
+
     const criarAvulsas = useMutation({
         // O nome é gravado junto só para exibição; quem liga a parcela à cliente é o client_id.
         mutationFn: async (parcelas: (ReceivableFormData & { client_name: string })[]) => {
@@ -226,6 +239,7 @@ export function useReceivableActions() {
         receivePayment: receber.mutateAsync,
         reversePayment: estornar.mutateAsync,
         postpone: adiar.mutateAsync,
+        reparcel: reparcelar.mutateAsync,
         createLooseReceivables: criarAvulsas.mutateAsync,
         deleteLooseReceivable: excluirAvulsa.mutateAsync,
         isReversing: estornar.isPending,

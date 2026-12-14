@@ -1940,6 +1940,10 @@ export type Database = {
         }
         Returns: string
       }
+      vora_reparcelar: {
+        Args: { p_parcelas: number; p_primeiro_vencimento: string; p_reason: string; p_receivable_ids: string[] }
+        Returns: string
+      }
       vora_definir_custo_item: {
         Args: { p_cost: number; p_item_id: string }
         Returns: undefined

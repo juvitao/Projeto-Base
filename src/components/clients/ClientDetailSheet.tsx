@@ -259,7 +259,7 @@ export function ClientDetailSheet({ client, onClose, onOpenOther }: Props) {
             </FormSheet>
 
             <ReceivableDetailDialog receivableId={openReceivableId} onClose={() => setOpenReceivableId(null)} />
-            {reagendando && <PostponeSheet parcela={reagendando} onClose={() => setReagendando(null)} />}
+            {reagendando && <PostponeSheet parcela={reagendando} emAberto={receivables.filter((r) => r.status === "pending")} onClose={() => setReagendando(null)} />}
 
             <SaleFormSheet open={saleOpen} onClose={() => setSaleOpen(false)} initialClient={client} />
 
