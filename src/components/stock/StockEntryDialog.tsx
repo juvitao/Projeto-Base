@@ -21,6 +21,7 @@ import { useToast } from "@/hooks/use-toast";
 import { formatBRL, getPaymentLabel } from "@/lib/financial-utils";
 import { getTodayStringInBrazil } from "@/lib/dateUtils";
 import { SugestaoDeEscrita } from "@/components/shared/SugestaoDeEscrita";
+import { MargemDoCusto } from "@/components/shared/MargemDoCusto";
 import { cn } from "@/lib/utils";
 
 interface Props {
@@ -233,6 +234,7 @@ export function StockEntryDialog({ item, onClose }: Props) {
                             <MoneyInput id="entrada-venda" value={salePrice} onChange={setSalePrice} />
                         </div>
                     </div>
+                    <MargemDoCusto id="entrada-margem" preco={salePrice} custo={unitCost} onCusto={setUnitCost} />
                     {lucroPorUnidade != null && (
                         <p className={cn("text-caption", lucroPorUnidade < 0 ? "text-destructive-text" : "text-muted-foreground")}>
                             {lucroPorUnidade < 0

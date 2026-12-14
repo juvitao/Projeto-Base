@@ -19,6 +19,7 @@ import { saleSchema } from "@/lib/schemas/sale";
 import { primeiraMensagem } from "@/lib/schemas/common";
 import { cn } from "@/lib/utils";
 import { SugestaoDeEscrita } from "@/components/shared/SugestaoDeEscrita";
+import { MargemDoCusto } from "@/components/shared/MargemDoCusto";
 import { linkWhatsApp, mensagemDaVenda } from "@/lib/whatsapp";
 
 interface CartItem {
@@ -29,8 +30,6 @@ interface CartItem {
     unit_price: number;
     /** Só para produto fora do estoque: quanto ela pagou em cada (0 = não sabe ainda). */
     cost_price: number;
-    /** Margem dela sobre o preço de venda (%), quando não sabe o custo: o custo sai do preço. */
-    margem: number | null;
     max_qty: number;
 }
 
@@ -61,9 +60,6 @@ const MAX_PARCELAS = 24;
 const CLASSE_DO_LINK = "flex min-h-11 items-center gap-1 rounded-full px-1 text-sm font-medium text-primary transition-opacity hover:opacity-80 active:opacity-60 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring";
 
 let itemIdCounter = 0;
-
-/** Margem sobre a venda: vendeu 100 com 30% de margem, pagou 70. */
-const custoPelaMargem = (preco: number, margem: number) => Math.round(preco * (1 - margem / 100) * 100) / 100;
 
 /** Escolha única em botões grandes, no lugar de select: todas as opções ficam à vista. */
 function Opcoes({ label, options, value, onChange }: { label: string; options: typeof PAYMENT_OPTIONS; value: string; onChange: (v: string) => void }) {
@@ -231,7 +227,6 @@ export function SaleFormSheet({ open, onClose, initialClient = null }: Props) {
                     quantity: 1,
                     unit_price: invItem?.sale_price ?? 0,
                     cost_price: 0,
-                    margem: null,
                     max_qty: invItem?.quantity ?? 999,
                 },
             ];
@@ -260,16 +255,9 @@ export function SaleFormSheet({ open, onClose, initialClient = null }: Props) {
         }
     };
 
-    const updateCartItem = (id: string, field: "quantity" | "unit_price" | "cost_price" | "margem", value: number | null) => {
+    const updateCartItem = (id: string, field: "quantity" | "unit_price" | "cost_price", value: number) => {
         setCartItems((prev) =>
-            prev.map((item) => {
-                if (item.id !== id) return item;
-                const novo = { ...item, [field]: value ?? (field === "margem" ? null : 0) };
-                // Digitou o custo na mão: a margem deixa de valer. Mudou preço ou margem: o custo é refeito.
-                if (field === "cost_price") novo.margem = null;
-                else if (novo.margem != null) novo.cost_price = custoPelaMargem(novo.unit_price, novo.margem);
-                return novo;
-            })
+            prev.map((item) => (item.id === id ? { ...item, [field]: value } : item))
         );
     };
 
@@ -457,30 +445,7 @@ export function SaleFormSheet({ open, onClose, initialClient = null }: Props) {
                             </div>
                         </div>
                         {!item.inventory_id && (
-                            <div className="flex flex-wrap items-center gap-2 text-sm text-muted-foreground">
-                                <Label htmlFor={`margem-${item.id}`} className="text-sm font-normal text-muted-foreground">Não sabe o custo? Sua margem:</Label>
-                                <div className="relative w-20">
-                                    <Input
-                                        id={`margem-${item.id}`}
-                                        type="number"
-                                        inputMode="decimal"
-                                        min={0}
-                                        max={99}
-                                        step="1"
-                                        placeholder="30"
-                                        value={item.margem ?? ""}
-                                        onChange={(e) => {
-                                            const n = e.target.value === "" ? null : Math.min(99, Math.max(0, Number(e.target.value)));
-                                            updateCartItem(item.id, "margem", n);
-                                        }}
-                                        className="h-10 pr-7"
-                                    />
-                                    <span className="pointer-events-none absolute right-3 top-1/2 -translate-y-1/2" aria-hidden>%</span>
-                                </div>
-                                {item.margem != null && item.unit_price > 0 && (
-                                    <span className="tabular-nums text-primary">custo {formatBRL(item.cost_price)}</span>
-                                )}
-                            </div>
+                            <MargemDoCusto id={`margem-${item.id}`} preco={item.unit_price || null} custo={item.cost_price || null} onCusto={(v) => updateCartItem(item.id, "cost_price", v)} />
                         )}
                     </div>
                 ))}
@@ -562,6 +527,7 @@ export function SaleFormSheet({ open, onClose, initialClient = null }: Props) {
                                     <MoneyInput id="novo-custo" value={novo.cost_price} onChange={(v) => setNovo((n) => ({ ...n, cost_price: v }))} placeholder="Opcional" />
                                 </div>
                             </div>
+                            <MargemDoCusto id="novo-margem" preco={novo.sale_price} custo={novo.cost_price} onCusto={(v) => setNovo((n) => ({ ...n, cost_price: v }))} />
                             <p className="text-caption text-muted-foreground">Entra 1 na venda e o resto fica no estoque. Se ela levou mais, aumente na venda.</p>
                             <div className="flex gap-2">
                                 <Button type="button" variant="outline" className="flex-1" onClick={() => setCadastroAberto(false)} disabled={quickAdd.isPending}>Cancelar</Button>

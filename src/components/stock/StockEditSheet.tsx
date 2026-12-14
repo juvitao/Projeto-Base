@@ -7,6 +7,7 @@ import { Loader2 } from "lucide-react";
 import { useToast } from "@/hooks/use-toast";
 import { useInventoryActions, type ItemDeEstoque } from "@/hooks/useInventory";
 import { MoneyInput } from "@/components/shared/MoneyInput";
+import { MargemDoCusto } from "@/components/shared/MargemDoCusto";
 import { MonthYearInput } from "@/components/shared/MonthYearInput";
 import { ultimoDiaDoMes } from "@/lib/dateUtils";
 import { traduzErro } from "@/lib/errors";
@@ -81,6 +82,7 @@ export function StockEditSheet({ item, onClose }: Props) {
                     <Label htmlFor="editar-venda">Você vende por</Label>
                     <MoneyInput id="editar-venda" value={salePrice} onChange={setSalePrice} />
                 </div>
+                <div className="col-span-2"><MargemDoCusto id="editar-margem" preco={salePrice} custo={costPrice} onCusto={setCostPrice} /></div>
             </div>
             <div className="space-y-1.5">
                 <Label htmlFor="editar-minimo">Avisar quando tiver esta quantidade ou menos</Label>
