@@ -1943,6 +1943,10 @@ export type Database = {
         }
         Returns: string
       }
+      vora_adicionar_itens_venda: {
+        Args: { p_due_date?: string; p_items: Json; p_payment_method: string; p_sale_id: string }
+        Returns: undefined
+      }
       vora_reparcelar: {
         Args: { p_parcelas: number; p_primeiro_vencimento: string; p_reason: string; p_receivable_ids: string[] }
         Returns: string

@@ -1,5 +1,5 @@
 import { useEffect, useMemo, useState } from "react";
-import { AlertCircle, Check, Loader2, ShoppingBag } from "lucide-react";
+import { AlertCircle, Check, Loader2, Plus, ShoppingBag } from "lucide-react";
 import { MoneyInput } from "@/components/shared/MoneyInput";
 import { Button } from "@/components/ui/button";
 import { Textarea } from "@/components/ui/textarea";
@@ -18,6 +18,11 @@ import { SectionCard } from "@/components/shared/SectionCard";
 import { StatusTag } from "@/components/shared/StatusTag";
 import { CancelSaleDialog } from "@/components/sales/CancelSaleDialog";
 import { efeitosDeDesfazer, useSaleActions, type Venda } from "@/hooks/useSales";
+import { useClients } from "@/hooks/useClients";
+import { useReceivables } from "@/hooks/useReceivables";
+import { mensagemDaVenda } from "@/lib/whatsapp";
+import { WhatsAppChargeButton } from "@/components/shared/WhatsAppChargeButton";
+import { AddItemsSheet } from "@/components/sales/AddItemsSheet";
 
 interface Props {
     /** Todas as vendas, feitas e canceladas: a lista separa as duas. */
@@ -135,6 +140,24 @@ export function SalesList({ sales, isLoading }: Props) {
 
     // A venda aberta sai sempre da lista viva: depois de cancelar, a folha mostra a situação nova
     const aberta = sales.find((s) => s.id === abertaId) ?? null;
+    const [acrescentando, setAcrescentando] = useState(false);
+    const { clients } = useClients();
+    const { receivables } = useReceivables();
+    // Resumo atual da venda aberta (já com o que foi acrescentado), para mandar à cliente
+    const resumoDaAberta = aberta ? mensagemDaVenda({
+        nome: aberta.client_name,
+        data: aberta.sale_day,
+        itens: aberta.items,
+        desconto: aberta.discount,
+        total: aberta.total_amount,
+        forma: aberta.payment_method,
+        entrada: aberta.down_payment,
+        formaDaEntrada: null,
+        parcelas: receivables
+            .filter((r) => r.sale_id === aberta.id && r.status !== "cancelled")
+            .map((r) => ({ amount: r.amount_due, due_date: r.due_date })),
+    }) : "";
+    const telefoneDaAberta = aberta?.client_id ? clients.find((c) => c.id === aberta.client_id)?.phone ?? null : null;
 
     const canceladas = useMemo(() => sales.filter((s) => s.status === "cancelled"), [sales]);
     // Sem canceladas não há o que escolher: a lista volta para as feitas.
@@ -269,6 +292,15 @@ export function SalesList({ sales, isLoading }: Props) {
                         {aberta.status === "active" && <ListRow title="Lucro desta venda" value={textoDoLucro(aberta)} />}
                     </SectionCard>
 
+                    {aberta.status === "active" && (
+                        <div className="grid gap-2 sm:grid-cols-2">
+                            <Button type="button" variant="outline" onClick={() => setAcrescentando(true)}>
+                                <Plus /> Pôr mais produto
+                            </Button>
+                            <WhatsAppChargeButton telefone={telefoneDaAberta} mensagem={resumoDaAberta} rotulo="Enviar resumo no WhatsApp" size="default" className="w-full" />
+                        </div>
+                    )}
+
                     <SaleNotes sale={aberta} />
 
                     <div className="flex flex-wrap gap-x-2">
@@ -283,6 +315,8 @@ export function SalesList({ sales, isLoading }: Props) {
                     </div>
                 </FormSheet>
             )}
+
+            {aberta && acrescentando && <AddItemsSheet sale={aberta} onClose={() => setAcrescentando(false)} onSaved={() => setAcrescentando(false)} />}
 
             {toCancel && <CancelSaleDialog sale={toCancel} isCancelling={isCancelling} onClose={() => setToCancel(null)} onConfirm={confirmarCancelamento} />}
 

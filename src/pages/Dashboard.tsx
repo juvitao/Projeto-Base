@@ -82,7 +82,7 @@ const Dashboard = () => {
                     <HeroNumber
                         label="Vendi hoje"
                         value={resumo.vendidoHoje}
-                        support={`${formatBRL(resumo.vendidoNoMes)} no mês`}
+                        support={`${resumo.margemHoje != null ? `Lucro de hoje ${formatBRL(resumo.lucroHoje)}, margem de ${resumo.margemHoje.toLocaleString("pt-BR")}%. ` : ""}${formatBRL(resumo.vendidoNoMes)} no mês`}
                         goal={meta > 0 ? { target: meta, done: resumo.vendidoNoMes } : null}
                         data-testid="vendi-hoje"
                     >

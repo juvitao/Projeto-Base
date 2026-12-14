@@ -175,7 +175,23 @@ export function useSaleActions() {
         onSuccess: invalidarDinheiro,
     });
 
+    /** Mais produto numa venda já feita: itens, estoque, total e o dinheiro do acréscimo mudam juntos no banco. */
+    const acrescentar = useMutation({
+        mutationFn: async (dados: { saleId: string; items: { inventory_id: string | null; name: string; quantity: number; unit_price: number; cost_price?: number }[]; payment_method: string; due_date?: string }) => {
+            const { error } = await supabase.rpc("vora_adicionar_itens_venda", {
+                p_sale_id: dados.saleId,
+                p_items: dados.items,
+                p_payment_method: dados.payment_method,
+                p_due_date: dados.due_date,
+            });
+            if (error) throw error;
+        },
+        onSuccess: invalidarDinheiro,
+    });
+
     return {
+        addItems: acrescentar.mutateAsync,
+        isAddingItems: acrescentar.isPending,
         setItemCost: definirCusto.mutateAsync,
         isSettingCost: definirCusto.isPending,
         createSale: criar.mutateAsync,
