@@ -41,11 +41,22 @@ interface Props {
 
 const COMPRAS_NA_FRENTE = 5;
 
-/** "2 x Batom, 1 x Creme. Pix" */
-function resumoDaCompra(sale: VendaDaCliente): string {
-    const itens = sale.items.map((i) => `${i.quantity} x ${i.name}`).join(", ");
-    const forma = getPaymentLabel(sale.payment_method);
-    return itens ? `${itens}. ${forma}` : forma;
+/** Um produto por linha ("1x Batom"), e a forma de pagamento no fim. */
+function ResumoDaCompra({ sale }: { sale: VendaDaCliente }) {
+    return (
+        <span className="mt-1 block space-y-0.5">
+            {sale.items.map((i, n) => (
+                <span key={n} className="flex gap-2">
+                    <span className="shrink-0 font-medium tabular-nums text-foreground/80">{i.quantity}x</span>
+                    <span className="min-w-0">{i.name}</span>
+                </span>
+            ))}
+            <span className="block pt-1 text-caption">
+                {getPaymentLabel(sale.payment_method)}
+                {sale.notes && `. Anotação: ${sale.notes}`}
+            </span>
+        </span>
+    );
 }
 
 function detalheDaParcela(p: Parcela): string {
@@ -206,7 +217,7 @@ export function ClientDetailSheet({ client, onClose, onOpenOther }: Props) {
                                             key={sale.id}
                                             data-testid="compra-da-cliente"
                                             title={formatDateBR(sale.sale_day)}
-                                            subtitle={sale.notes ? `${resumoDaCompra(sale)}. Anotação: ${sale.notes}` : resumoDaCompra(sale)}
+                                            subtitle={<ResumoDaCompra sale={sale} />}
                                             value={cancelada ? <s>{formatBRL(sale.total_amount)}</s> : formatBRL(sale.total_amount)}
                                             tag={cancelada ? <StatusTag tone="neutro">Cancelada</StatusTag> : undefined}
                                         />

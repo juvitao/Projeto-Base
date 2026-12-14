@@ -70,7 +70,7 @@ export function FormSheet({ open, onClose, title, description, footer, onSubmit,
                 {...(description ? {} : { "aria-describedby": undefined })}
                 className={cn(
                     "flex flex-col gap-0 p-0 outline-none",
-                    computador ? "w-[440px] max-w-full" : "max-h-[92dvh] rounded-t-3xl before:mx-auto before:mt-2 before:block before:h-1 before:w-9 before:shrink-0 before:rounded-full before:bg-border",
+                    computador ? "w-[clamp(440px,50vw,820px)] max-w-full sm:max-w-full" : "max-h-[92dvh] rounded-t-3xl before:mx-auto before:mt-2 before:block before:h-1 before:w-9 before:shrink-0 before:rounded-full before:bg-border",
                 )}
             >
                 {onSubmit ? (
