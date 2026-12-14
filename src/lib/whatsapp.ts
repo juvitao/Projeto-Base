@@ -54,3 +54,51 @@ export function mensagemDaCliente({ nome, emAberto, vencido }: { nome: string | 
     const atraso = vencido > 0 ? `, sendo ${formatBRL(vencido)} já vencido` : "";
     return `Oi, ${primeiroNome(nome)}! Tudo bem? Passando para lembrar que você tem ${formatBRL(emAberto)} em aberto comigo${atraso}. Qualquer coisa me chama!`;
 }
+
+export interface ResumoDaVenda {
+    nome: string | null | undefined;
+    data: string;
+    itens: { name: string; quantity: number; unit_price: number }[];
+    desconto: number;
+    total: number;
+    forma: string;
+    entrada: number;
+    formaDaEntrada: string | null;
+    parcelas: { amount: number; due_date: string }[];
+}
+
+const FORMAS: Record<string, string> = { dinheiro: "Dinheiro", pix: "Pix", debito: "Débito", credito: "Crédito", fiado: "Fiado" };
+
+/** Comprovante da venda para mandar à cliente: um produto por linha, total e como ficou o pagamento. */
+export function mensagemDaVenda(v: ResumoDaVenda): string {
+    const linhas = [
+        `Oi, ${primeiroNome(v.nome)}! Segue o resumo da sua compra de ${formatDateBR(v.data)}:`,
+        "",
+        ...v.itens.map((i) => `• ${i.quantity}x ${i.name}: ${formatBRL(i.quantity * i.unit_price)}`),
+        "",
+    ];
+    if (v.desconto > 0) linhas.push(`Desconto: ${formatBRL(v.desconto)}`);
+    linhas.push(`*Total: ${formatBRL(v.total)}*`);
+    if (v.forma !== "fiado") {
+        linhas.push(`Pagamento: ${FORMAS[v.forma] ?? v.forma}, à vista`);
+    } else {
+        if (v.entrada > 0) linhas.push(`Entrada: ${formatBRL(v.entrada)} no ${FORMAS[v.formaDaEntrada ?? ""] ?? "pagamento"}`);
+        const p = v.parcelas;
+        if (p.length > 0) {
+            const iguais = p.every((x) => Math.abs(x.amount - p[0].amount) < 0.02);
+            linhas.push(
+                p.length === 1
+                    ? `Restante: ${formatBRL(p[0].amount)} para ${formatDateBR(p[0].due_date)}`
+                    : iguais
+                        ? `Parcelado em ${p.length}x de ${formatBRL(p[0].amount)}`
+                        : `Parcelado em ${p.length}x`,
+            );
+            if (p.length > 1) {
+                linhas.push("", "Vencimentos:");
+                p.forEach((x, n) => linhas.push(`${n + 1}ª: ${formatDateBR(x.due_date)}, ${formatBRL(x.amount)}`));
+            }
+        }
+    }
+    linhas.push("", "Obrigada pela compra! 💖");
+    return linhas.join("\n");
+}

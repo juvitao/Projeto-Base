@@ -1,5 +1,5 @@
 import { useEffect, useMemo, useState } from "react";
-import { ChevronDown, Loader2, Minus, PackagePlus, Plus, Search, Trash2 } from "lucide-react";
+import { CheckCircle2, ChevronDown, Loader2, MessageCircle, Minus, PackagePlus, Plus, Search, Trash2 } from "lucide-react";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
@@ -18,6 +18,7 @@ import { addDays, brazilDayToTimestamp, formatDateBR, getTodayStringInBrazil } f
 import { saleSchema } from "@/lib/schemas/sale";
 import { primeiraMensagem } from "@/lib/schemas/common";
 import { cn } from "@/lib/utils";
+import { linkWhatsApp, mensagemDaVenda } from "@/lib/whatsapp";
 
 interface CartItem {
     id: string;
@@ -141,6 +142,8 @@ export function SaleFormSheet({ open, onClose, initialClient = null }: Props) {
     const [maisOpcoes, setMaisOpcoes] = useState(false);
 
     const [isSubmitting, setIsSubmitting] = useState(false);
+    /** Depois de salvar: o resumo pronto para mandar no WhatsApp da cliente. */
+    const [comprovante, setComprovante] = useState<{ texto: string; link: string | null; nome: string } | null>(null);
     const [formError, setFormError] = useState<string | null>(null);
 
     // Cada abertura começa limpa
@@ -163,6 +166,7 @@ export function SaleFormSheet({ open, onClose, initialClient = null }: Props) {
             setDatasAbertas(false);
             setMaisOpcoes(false);
             setFormError(null);
+            setComprovante(null);
         }
     }, [open, initialClient]);
 
@@ -315,8 +319,18 @@ export function SaleFormSheet({ open, onClose, initialClient = null }: Props) {
         try {
             // Estoque, caixa e parcelas são gravados pela RPC da venda, de uma vez só.
             await createSale(parsed.data);
-            toast({ title: "Venda registrada" });
-            onClose();
+            const texto = mensagemDaVenda({
+                nome: selectedClient.name,
+                data: saleDate,
+                itens: cartItems,
+                desconto: discountNum,
+                total,
+                forma: paymentMethod,
+                entrada: isFiado ? downPaymentNum : 0,
+                formaDaEntrada: isFiado && downPaymentNum > 0 ? downPaymentMethod : null,
+                parcelas: isFiado ? installments : [],
+            });
+            setComprovante({ texto, link: linkWhatsApp(selectedClient.phone, texto), nome: selectedClient.name });
         } catch (err) {
             toast({ title: "A venda não foi registrada", description: traduzErro(err), variant: "destructive" });
         } finally {
@@ -326,6 +340,38 @@ export function SaleFormSheet({ open, onClose, initialClient = null }: Props) {
 
     const primeira = installments[0];
     const parcelasIguais = installments.every((p) => Math.abs(p.amount - (primeira?.amount ?? 0)) < 0.02);
+
+    if (comprovante) {
+        return (
+            <FormSheet
+                open={open}
+                onClose={onClose}
+                title="Venda registrada"
+                description={`Mande o resumo da compra para ${comprovante.nome}.`}
+                data-testid="venda-registrada"
+                footer={
+                    <>
+                        {comprovante.link ? (
+                            <Button asChild>
+                                <a href={comprovante.link} target="_blank" rel="noopener noreferrer" onClick={() => setTimeout(onClose, 300)}>
+                                    <MessageCircle /> Enviar resumo no WhatsApp
+                                </a>
+                            </Button>
+                        ) : (
+                            <p className="text-center text-sm text-muted-foreground">Sem WhatsApp válido no cadastro dela. Ponha o número na ficha para mandar da próxima vez.</p>
+                        )}
+                        <Button type="button" variant="outline" onClick={onClose}>Fechar</Button>
+                    </>
+                }
+            >
+                <div className="flex items-center gap-2 text-primary">
+                    <CheckCircle2 className="size-5" aria-hidden />
+                    <p className="text-base font-medium">Venda salva</p>
+                </div>
+                <pre data-testid="resumo-whatsapp" className="whitespace-pre-wrap break-words rounded-lg border border-border bg-card p-4 font-sans text-sm leading-relaxed">{comprovante.texto}</pre>
+            </FormSheet>
+        );
+    }
 
     return (
         <FormSheet
