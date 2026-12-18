@@ -189,9 +189,38 @@ export function useSaleActions() {
         onSuccess: invalidarDinheiro,
     });
 
+    /** Edição completa: troca itens, forma de pagamento, desconto, parcelas. Dinheiro já recebido é preservado. */
+    const editar = useMutation({
+        mutationFn: async (dados: {
+            saleId: string;
+            items: { inventory_id: string | null; name: string; quantity: number; unit_price: number; cost_price?: number }[];
+            payment_method: string;
+            discount: number;
+            installments?: { amount: number; due_date: string }[];
+            down_payment?: number;
+            down_payment_method?: string;
+            notes?: string;
+        }) => {
+            const { error } = await supabase.rpc("vora_editar_venda", {
+                p_sale_id: dados.saleId,
+                p_items: dados.items,
+                p_payment_method: dados.payment_method,
+                p_discount: dados.discount,
+                p_installments: dados.installments ?? null,
+                p_down_payment: dados.down_payment ?? 0,
+                p_down_payment_method: dados.down_payment_method ?? null,
+                p_notes: dados.notes ?? null,
+            });
+            if (error) throw error;
+        },
+        onSuccess: invalidarDinheiro,
+    });
+
     return {
         addItems: acrescentar.mutateAsync,
         isAddingItems: acrescentar.isPending,
+        editSale: editar.mutateAsync,
+        isEditing: editar.isPending,
         setItemCost: definirCusto.mutateAsync,
         isSettingCost: definirCusto.isPending,
         createSale: criar.mutateAsync,

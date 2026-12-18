@@ -1,5 +1,5 @@
 import { useEffect, useMemo, useState } from "react";
-import { AlertCircle, Check, Loader2, Plus, ShoppingBag } from "lucide-react";
+import { AlertCircle, Check, Loader2, Pencil, Plus, ShoppingBag } from "lucide-react";
 import { MoneyInput } from "@/components/shared/MoneyInput";
 import { Button } from "@/components/ui/button";
 import { Textarea } from "@/components/ui/textarea";
@@ -23,6 +23,7 @@ import { useReceivables } from "@/hooks/useReceivables";
 import { mensagemDaVenda } from "@/lib/whatsapp";
 import { WhatsAppChargeButton } from "@/components/shared/WhatsAppChargeButton";
 import { AddItemsSheet } from "@/components/sales/AddItemsSheet";
+import { EditSaleSheet } from "@/components/sales/EditSaleSheet";
 
 interface Props {
     /** Todas as vendas, feitas e canceladas: a lista separa as duas. */
@@ -141,6 +142,7 @@ export function SalesList({ sales, isLoading }: Props) {
     // A venda aberta sai sempre da lista viva: depois de cancelar, a folha mostra a situação nova
     const aberta = sales.find((s) => s.id === abertaId) ?? null;
     const [acrescentando, setAcrescentando] = useState(false);
+    const [editando, setEditando] = useState(false);
     const { clients } = useClients();
     const { receivables } = useReceivables();
     // Resumo atual da venda aberta (já com o que foi acrescentado), para mandar à cliente
@@ -293,7 +295,10 @@ export function SalesList({ sales, isLoading }: Props) {
                     </SectionCard>
 
                     {aberta.status === "active" && (
-                        <div className="grid gap-2 sm:grid-cols-2">
+                        <div className="grid gap-2 sm:grid-cols-3">
+                            <Button type="button" variant="outline" onClick={() => setEditando(true)}>
+                                <Pencil /> Editar venda
+                            </Button>
                             <Button type="button" variant="outline" onClick={() => setAcrescentando(true)}>
                                 <Plus /> Pôr mais produto
                             </Button>
@@ -317,6 +322,7 @@ export function SalesList({ sales, isLoading }: Props) {
             )}
 
             {aberta && acrescentando && <AddItemsSheet sale={aberta} onClose={() => setAcrescentando(false)} onSaved={() => setAcrescentando(false)} />}
+            {aberta && editando && <EditSaleSheet sale={aberta} jaRecebido={aberta.received} onClose={() => setEditando(false)} onSaved={() => { setEditando(false); setAbertaId(null); }} />}
 
             {toCancel && <CancelSaleDialog sale={toCancel} isCancelling={isCancelling} onClose={() => setToCancel(null)} onConfirm={confirmarCancelamento} />}
 
